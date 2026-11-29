@@ -2,6 +2,7 @@ name: KJC 차트 데이터 수집
 
 on:
   schedule:
+    - cron: "10 21 * * 1-5"  # 한국 06:10 (화~토) — 미장 마감 직후, 천기누설·StageBox 06:30 메일용
     - cron: "0 23 * * 1-5"   # 한국 08:00 (화~토)
     - cron: "0 4 * * 1-5"    # 한국 13:00 (월~금) — 앱에서 새로 추가한 종목을 당일 수집
   workflow_dispatch:
@@ -50,6 +51,20 @@ jobs:
           with open("tickers.txt", "a", encoding="utf-8") as f:
               f.write("\n# --- 앱 관심종목 (자동) ---\n" + "\n".join(ticks) + "\n")
           print("앱 관심종목 %d개 합침: %s" % (len(ticks), ",".join(ticks)))
+          PY
+
+      - name: 천기누설·StageBox 메일 종목 합치기 (stagebox/config.json)
+        run: |
+          python - <<'PY'
+          import json, re
+          try:
+              ticks = json.load(open("stagebox/config.json", encoding="utf-8"))["tickers"]
+          except Exception as e:
+              print("stagebox/config.json 을 읽지 못함:", e); raise SystemExit(0)
+          ticks = [t.upper() for t in ticks if re.fullmatch(r"[A-Za-z0-9.\-]{1,10}", t)]
+          with open("tickers.txt", "a", encoding="utf-8") as f:
+              f.write("\n# --- 천기누설·StageBox 메일 종목 (자동) ---\n" + "\n".join(ticks) + "\n")
+          print("StageBox 메일 종목 %d개 합침: %s" % (len(ticks), ",".join(ticks)))
           PY
 
       - name: 데이터 수집

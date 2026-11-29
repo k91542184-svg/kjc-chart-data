@@ -71,13 +71,46 @@ def fetch(ticker):
 
             if len(rows) < 60:
                 raise ValueError(f"행이 너무 적음 ({len(rows)})")
-            return rows
+            return _merge_recent(ticker, rows)
 
         except Exception as e:  # noqa: BLE001 - 어떤 실패든 재시도 대상
             print(f"    시도 {attempt}/{MAX_RETRY} 실패: {e}", file=sys.stderr)
             if attempt < MAX_RETRY:
                 time.sleep(SLEEP * attempt * 2)
     return None
+
+
+def _merge_recent(ticker, rows):
+    """period=max 응답이 최근 며칠을 빠뜨리는 경우(예: SNDK 11-19 이후 누락)가 있어
+    최근 1개월을 따로 받아 더 새로운 날짜를 이어 붙인다 (같은 날짜는 최근 응답으로 덮어씀)."""
+    try:
+        df = yf.Ticker(ticker).history(period="1mo", interval="1d", auto_adjust=False, raise_errors=False)
+        if df is None or df.empty:
+            return rows
+        recent = {}
+        for idx, r in df.iterrows():
+            try:
+                o, h, l, c = float(r["Open"]), float(r["High"]), float(r["Low"]), float(r["Close"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not all(map(_finite, (o, h, l, c))):
+                continue
+            v = r.get("Volume", 0)
+            try:
+                v = int(v) if _finite(float(v)) else 0
+            except (TypeError, ValueError):
+                v = 0
+            recent[idx.strftime("%Y-%m-%d")] = [idx.strftime("%Y-%m-%d"), round(o, 4), round(h, 4), round(l, 4), round(c, 4), v]
+        if not recent:
+            return rows
+        first = min(recent)
+        merged = [r for r in rows if r[0] < first] + [recent[k] for k in sorted(recent)]
+        if merged[-1][0] != rows[-1][0]:
+            print(f"    · 최근 구간 보정: {rows[-1][0]} → {merged[-1][0]}")
+        return merged
+    except Exception as e:  # noqa: BLE001
+        print(f"    · 최근 구간 보정 실패(무시): {e}", file=sys.stderr)
+        return rows
 
 
 def _finite(x):
