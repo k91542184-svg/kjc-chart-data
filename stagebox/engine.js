@@ -13,7 +13,7 @@
     lowStopPct: 1,       // 저점매수 손절 = 하단 아래 이 %
     volStrong: 2.0,      // 50일 평균 대비 이 배 이상 = 기준 충족
     volWeak: 1.0,
-    volLabel: 1.5,       // 50일 평균 대비 이 배 이상인 날은 차트 상단에 거래량 배수 표시 (v1.2.3)        // 이 배 미만 = 빈약
+    volLabel: 1.5,       // 50일 평균 대비 이 배 이상인 날은 거래량 막대 바로 위에 배수 표시 (v1.2.5)        // 이 배 미만 = 빈약
     smaWeeks: 30,        // 단계 분석 주봉 이평
     slopeWeeks: 4,       // 30주선 기울기 비교 기간(주)
     slopePct: 1.0,       // 기울기 판정 기준 %
@@ -25,14 +25,15 @@
     stochK: 14, stochSmooth: 3, stochD: 3,
     stochLow: 20,        // 이 값 이하 = '20 부근(과매도)' — 천기누설 기준 20 / 80 (v1.2.3)
     stochLowV: 1,        // v1.2.3 이전 저장값 25 → 20 자동 변경 표시
-    stochHigh: 80,       // 이 값 이상 = 과매수(진입 금지)
+    stochHigh: 80,       // 이 값 이상 = 과매수 (참고 표시 — 매매 판정에는 쓰지 않음)
     basis: 'close',      // close = 종가로 돌파·이탈 판정, intraday = 장중 고가·저가(예약 주문 체결 기준)
     maxBoxPct: 30,       // 박스 폭(상단÷하단−1)이 이 % 초과 = 박스 폭 과대(예약 매수 보류)
     stageFilter: 'mark', // mark = 2단계 아닌 진입 신호를 회색으로 구분, only2 = 2단계에서만 진입(시뮬레이션 제외), off = 구분 안 함
     method: 'classic',   // 매매 방식: classic = Stage Box(박스 규칙만), nova = 천기누설(매뉴얼 5-1: EMA 3선 돌파마다 분할 매수·이탈마다 매도), fusion = 융합(박스 진입·손절 + 천기누설 관리)
     fusionVar: '1',      // 융합 세부 방식 (v1.3.0): '1' = 천기누설 신호 그대로 · '2' = 박스 진입 + 천기누설 관리 · '3' = 천기누설 신호 + 박스 손절
     novaTrim: '3',       // 3선 꼬임(정배열 깨짐) 시 정리: '3' = 1/3, '2' = 1/2, '0' = 안 함(경고만) — 노바·융합 공통
-    nEma1: 8, nEma2: 13, nEma3: 21, nEmaBase: 55   // 노바 천기누설 지수이평(종가 기준): 3선 + 기준선
+    nEma1: 8, nEma2: 13, nEma3: 21, nEmaBase: 55,  // 노바 천기누설 지수이평(종가 기준): 3선 + 기준선
+    sigRange: 'all'      // 차트 신호 표시 기간 (v1.3.1): all = 전체, 6m = 최근 6개월, 3m = 최근 3개월 — 화면 표시만, 계산·이력·비교표는 그대로
   };
 
   var SPLITS = { '532': [0.5, 0.3, 0.2], '334': [0.3, 0.3, 0.4], '333': [1 / 3, 1 / 3, 1 / 3] };
@@ -69,6 +70,7 @@
     if (o.touchMode !== 'close') o.touchMode = 'touch';
     if (o.basis !== 'intraday') o.basis = 'close';
     if (o.stageFilter !== 'only2' && o.stageFilter !== 'off') o.stageFilter = 'mark';
+    if (o.sigRange !== '6m' && o.sigRange !== '3m') o.sigRange = 'all';
     if (!Object.prototype.hasOwnProperty.call(METHODS, o.method)) o.method = DEFAULTS.method;
     o.fusionVar = String(o.fusionVar);
     if (!Object.prototype.hasOwnProperty.call(FUSION_VARS, o.fusionVar)) o.fusionVar = DEFAULTS.fusionVar;
@@ -367,7 +369,7 @@
   // ③ 천기누설 신호 그대로 + 보유 중 박스 하단을 위에서 아래로 이탈하면 전량 손절
   function simChunVar(R, S, v) {
     var b = R.bars, n = R.n, P = R.novaPeriods, cum = chunCum(S), ev = [], pos = 0, prev = null;
-    var boxes = R.boxes, boxAt = R.boxAt, stage = R.stage, intra = S.basis === 'intraday', lowArmed = true;
+    var boxes = R.boxes, boxAt = R.boxAt, stage = R.stage, intra = S.basis === 'intraday', lowArmed = true, lowStop = null;
     for (var i = 0; i < n; i++) {
       var e = [R.nema[0][i], R.nema[1][i], R.nema[2][i]];
       if (e[0] == null || e[1] == null || e[2] == null) continue;
@@ -382,6 +384,15 @@
         if (pc > pe && c <= e[k]) dn.push('EMA' + P[k]);
       }
       var bx = boxAt[i] >= 0 ? boxes[boxAt[i]] : null, done = false, op = b[i].o;
+      if (pos <= 1e-9) lowStop = null;
+      // ② 저점 진입 손절 (v1.3.1): 저점 진입한 거래는 진입 하단 −lowStopPct% 아래로 내려가면 남은 물량 전량 손절
+      if (v === '2' && pos > 1e-9 && lowStop != null) {
+        var loS = intra ? b[i].l : c;
+        if (loS < lowStop) {
+          ev.push({ i: i, type: 'BD', act: 'exit', price: intra ? Math.min(lowStop, op) : c, level: lowStop, text: '저점 진입 손절선 ' + fmt(lowStop) + ' (하단 −' + S.lowStopPct + '%) 이탈 — 남은 ' + pctTxt(pos) + ' 전량 손절 (융합②)' });
+          pos = 0; lowStop = null; done = true;
+        }
+      }
       // ③ 박스 하단 손절: 보유 중, 전날 종가가 하단 위였는데 오늘 하단 아래로
       if (v === '3' && pos > 1e-9 && bx) {
         var loP = intra ? b[i].l : c, bot = bx.bottom;
@@ -399,7 +410,7 @@
             var g = volGrade(vr, S);
             ev.push({ i: i, type: 'BO', act: 'buy', unit: 1, price: intra ? Math.max(top, op) : c, level: top, vol: vr, grade: g.code, stage: stage[i], wide: bx.wide, half: R.half[i],
               text: '박스 상단 ' + fmt(top) + ' 돌파 — 100% 매수 (이후 천기누설 532 관리) · 3선 중 ' + cnt + '개 위 · 거래량 ' + fmtR(vr) + ' ' + g.text });
-            pos = 1; done = true;
+            pos = 1; done = true; lowStop = null;
           } else if (okStage) {
             var pb = R.pend[i], lbot, ltop, lpend;
             if (pb && pb.bi < i) { lbot = pb.bottom; ltop = pb.top; lpend = true; } else { lbot = bx.bottom; ltop = top; lpend = false; }
@@ -407,8 +418,9 @@
               var kk = R.stoch.k[i];
               cond = (c - lbot) / lbot * 100 <= S.nearPct && kk != null && kk <= S.stochLow;
               if (cond && lowArmed) {
+                lowStop = lbot * (1 - S.lowStopPct / 100);
                 ev.push({ i: i, type: 'LOW', act: 'buy', unit: 1, price: c, level: lbot, stage: stage[i], pend: lpend,
-                  text: (lpend ? '형성 중 박스 잠정 하단 ' + fmt(lbot) + ' ' : '하단 ' + fmt(lbot) + ' ') + '근접(+' + ((c - lbot) / lbot * 100).toFixed(1) + '%) + 스토캐스틱 ' + kk.toFixed(0) + ' — 100% 매수 (이후 천기누설 532 관리) · 3선 중 ' + cnt + '개 위' });
+                  text: (lpend ? '형성 중 박스 잠정 하단 ' + fmt(lbot) + ' ' : '하단 ' + fmt(lbot) + ' ') + '근접(+' + ((c - lbot) / lbot * 100).toFixed(1) + '%) + 스토캐스틱 ' + kk.toFixed(0) + ' — 100% 매수 (이후 천기누설 532 관리) · 3선 중 ' + cnt + '개 위 · 손절 ' + fmt(lowStop) });
                 pos = 1; done = true;
               }
             }
@@ -440,7 +452,7 @@
       prev = cnt;
     }
     ev.forEach(function (x) { if (x.type === 'BO' || x.type === 'LOW') x.offStage = S.stageFilter !== 'off' && x.stage !== 2; });
-    return { events: ev, state: { hold: pos > 1e-9, rem: pos, cnt: prev } };
+    return { events: ev, state: { hold: pos > 1e-9, rem: pos, cnt: prev, lowStop: pos > 1e-9 ? lowStop : null } };
   }
 
   // 융합 ③·④ 카드용: 천기누설 상태(선택한 융합 시뮬레이션 기준) + 방식별 보완
@@ -470,8 +482,14 @@
       } else A.push('확정된 박스가 아직 없습니다 — 새 박스 대기');
       var pb = R.pend && R.pend[i];
       if (pb && pb.bi < i) A.push('새 박스 형성 중 — 잠정 하단 ' + fmt(pb.bottom) + ' 위 ' + S.nearPct + '% 이내 + 스토캐스틱 ' + S.stochLow + ' 이하면 저점 매수');
-      A.push('매수 후에는 천기누설 532로 관리 — 선 이탈마다 비중 축소 · 선 재돌파 시 다시 채움 · 3선 모두 아래 전량');
-    } else if (v === '2') out.extra.push('융합② — 박스 신호로 진입한 거래를 천기누설 532 규칙으로 관리 중 (최대 100%)');
+      A.push('매수 후에는 천기누설 532로 관리 — 선 이탈마다 비중 축소 · 선 재돌파 시 다시 채움 · 3선 모두 아래 전량 (저점 진입은 하단 −' + S.lowStopPct + '% 손절)');
+    } else if (v === '2') {
+      if (sim.state.lowStop != null) {
+        out.orders.unshift({ k: '저점 진입 손절 (' + (S.basis === 'intraday' ? '장중' : '종가') + ' 이 아래 → 전량, 하단 −' + S.lowStopPct + '%)', v: sim.state.lowStop });
+        out.action.unshift('저점 진입 보유 중 — ' + fmt(sim.state.lowStop) + ' (진입 하단 −' + S.lowStopPct + '%) 아래로 내려가면 남은 물량 전량 손절');
+      }
+      out.extra.push('융합② — 박스 신호로 진입한 거래를 천기누설 532 규칙으로 관리 중 (최대 100%)');
+    }
     if (v === '3') {
       if (!sim.state.hold && !todayBD && out.cnt > 0 && out.code === 'cout') out.text = '관망 — 3선 중 ' + out.cnt + '개 위 (새로 뚫고 올라서는 선부터 매수)';
       if (sim.state.hold && bx) {
@@ -486,7 +504,7 @@
   function fusionInfo(R) {
     var S = R.S, v = S.fusionVar, st = R.sims.fusion.state, bx = R.summary.box, act = [];
     if (v === '1') act.push('융합①은 박스를 참고로만 봅니다 — 매매는 천기누설 신호 (③ · ④)');
-    else if (v === '2') act.push(st.hold ? '박스 신호로 진입 완료 — 이후 매매는 천기누설 532 (③ · ④)' : '첫 매수는 박스 신호로 — 상단 돌파 또는 하단 근접 + 스토캐스틱 ' + S.stochLow + ' 이하 (③ · ④)');
+    else if (v === '2') act.push(st.hold ? '박스 신호로 진입 완료 — 이후 매매는 천기누설 532 (③ · ④)' + (st.lowStop != null ? ' · 저점 진입 손절 ' + fmt(st.lowStop) : '') : '첫 매수는 박스 신호로 — 상단 돌파 또는 하단 근접 + 스토캐스틱 ' + S.stochLow + ' 이하 (저점 진입은 하단 −' + S.lowStopPct + '% 손절) (③ · ④)');
     else act.push(st.hold && bx ? '손절선 = 박스 하단 ' + fmt(bx.bottom) + ' (이탈 시 전량) — 매수·분할 매도는 천기누설 신호 (③ · ④)' : '매수는 천기누설 신호 (③ · ④) — 보유 중 박스 하단 이탈 시 전량 손절');
     return { actions: act, orders: R.fcsum.orders };
   }
@@ -647,7 +665,7 @@
     if (t.indexOf('CB') >= 0) { out.code = 'cbuy'; out.text = '매수 — 오늘 ' + out.today.filter(function (x) { return x.type === 'CB'; })[0].text.replace(/^종가가 /, '종가가 '); }
     else if (t.indexOf('CX') >= 0) { out.code = 'cexit'; out.text = '전량 매도 — 오늘 종가가 3선 모두 아래로'; }
     else if (t.indexOf('CS') >= 0) { out.code = 'csell'; out.text = '일부 매도 — ' + out.today.filter(function (x) { return x.type === 'CS'; })[0].text; }
-    else if (pos >= 1 - 1e-9) { out.code = 'cfull'; out.text = '100% 보유 — 종가가 3선 모두 위'; }
+    else if (pos >= 1 - 1e-9) { out.code = 'cfull'; out.text = '100% 보유 — ' + (out.cnt === 3 ? '종가가 3선 모두 위' : '종가가 3선 중 ' + out.cnt + '개 위'); }
     else if (pos > 1e-9) { out.code = 'cpart'; out.text = '부분 보유 — 비중 ' + pctTxt(pos) + ' (3선 중 ' + out.cnt + '개 위)'; }
     else { out.code = 'cout'; out.text = out.cnt ? '관망 — 3선 중 ' + out.cnt + '개 위 (데이터 시작 시점부터 위 · 새로 뚫는 선부터 매수)' : '관망 — 종가가 3선 모두 아래'; }
     out.label = CHUN_STATUS[out.code] + (out.code === 'cpart' ? ' ' + pctTxt(pos) : '');
