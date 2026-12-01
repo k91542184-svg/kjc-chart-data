@@ -1476,7 +1476,7 @@ table.sig,table.cmp{font-size:11.5px}
       h += '<tr' + (e.offStage ? ' class="off" title="2단계가 아닐 때 나온 매수 신호 — 기법상 신뢰도 낮음"' : skip ? ' class="off" title="3선이 모두 ' + R.novaPeriods[3] + '선 위가 아니어서 융합 방식은 진입하지 않은 박스 신호"' : '') + '><td class="n" style="text-align:left">' + esc(b[e.i].t) + (R.half && R.half[e.i] ? ' <span class="half">단축장</span>' : '') + '</td><td class="ty ty-' + e.type + '">' + TYPE_NAME[e.type] + (e.offStage ? '<span class="offtag">2단계 아님</span>' : '') + '</td><td>' + (stg ? stg + '단계' : '-') + '</td><td class="n">' + fmt(e.price) + '</td><td>' + esc(e.text) + '</td></tr>';
     });
     h += '</tbody></table></div>';
-    h += '<div id="disc">※ 박스는 Darvas 방식(고점 뒤 ' + S.darvasK + '일 미돌파 → 상단, 그 뒤 저점 ' + S.darvasK + '일 미이탈 → 하단 확정)으로 계산합니다. Stage Box 봇 화면(SNDK·MU·BE·BTI)과 대조해 맞춘 방식이지만, 시세 제공처가 달라 값이 조금 다를 수 있습니다(고가·저가 차이, 배당 조정 등). 스토캐스틱·하단 근접 기준은 공개 자료가 없어 기본값이며 ⚙ 설정에서 바꿀 수 있습니다.<br>※ 천기누설 방식은 매매 매뉴얼 5-1(선 하나를 뚫을 때마다 분할 비율만큼 매수, 깨질 때마다 같은 비율 매도)을 EMA ' + R.novaPeriods.slice(0, 3).join('·') + '(일봉, 종가 기준)에 적용했고, ' + R.novaPeriods[3] + '선은 기준선 표시입니다. 융합 방식은 천기누설 신호를 기준으로 ① 그대로 · ② 박스 신호로 첫 매수(저점 진입은 하단 −' + S.lowStopPct + '% 손절) · ③ 박스 하단 이탈 손절을 더한 3가지입니다. 하이킨아시 캔들은 화면 표시용이며 신호는 실제 종가로 판정합니다. 1년 결과 비교는 과거 시세에 규칙을 기계적으로 적용한 시뮬레이션이며 수수료·세금·체결 차이는 반영하지 않습니다.<br>※ 교육·연구용 도구입니다. 모든 매매 판단과 결과의 책임은 본인에게 있습니다. 시세: Yahoo Finance(일봉, 분할 반영·배당 미반영).</div>';
+    h += '<div id="disc">차트 표시: <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts™ (Apache-2.0)<br>※ 박스는 Darvas 방식(고점 뒤 ' + S.darvasK + '일 미돌파 → 상단, 그 뒤 저점 ' + S.darvasK + '일 미이탈 → 하단 확정)으로 계산합니다. Stage Box 봇 화면(SNDK·MU·BE·BTI)과 대조해 맞춘 방식이지만, 시세 제공처가 달라 값이 조금 다를 수 있습니다(고가·저가 차이, 배당 조정 등). 스토캐스틱·하단 근접 기준은 공개 자료가 없어 기본값이며 ⚙ 설정에서 바꿀 수 있습니다.<br>※ 천기누설 방식은 매매 매뉴얼 5-1(선 하나를 뚫을 때마다 분할 비율만큼 매수, 깨질 때마다 같은 비율 매도)을 EMA ' + R.novaPeriods.slice(0, 3).join('·') + '(일봉, 종가 기준)에 적용했고, ' + R.novaPeriods[3] + '선은 기준선 표시입니다. 융합 방식은 천기누설 신호를 기준으로 ① 그대로 · ② 박스 신호로 첫 매수(저점 진입은 하단 −' + S.lowStopPct + '% 손절) · ③ 박스 하단 이탈 손절을 더한 3가지입니다. 하이킨아시 캔들은 화면 표시용이며 신호는 실제 종가로 판정합니다. 1년 결과 비교는 과거 시세에 규칙을 기계적으로 적용한 시뮬레이션이며 수수료·세금·체결 차이는 반영하지 않습니다.<br>※ 교육·연구용 도구입니다. 모든 매매 판단과 결과의 책임은 본인에게 있습니다. 시세: Yahoo Finance(일봉, 분할 반영·배당 미반영).</div>';
     main.innerHTML = h;
     Array.prototype.forEach.call(main.querySelectorAll('.fvb'), function (btn) {
       btn.onclick = function () { setFusionVar(btn.getAttribute('data-fv')); };
@@ -1617,7 +1617,7 @@ table.sig,table.cmp{font-size:11.5px}
   function baseOpts(el, h) {
     return {
       width: el.clientWidth || 800, height: h,
-      layout: { background: { type: 'solid', color: '#ffffff' }, textColor: '#374151', fontFamily: '"Malgun Gothic", sans-serif', fontSize: 11 },
+      layout: { background: { type: 'solid', color: '#ffffff' }, textColor: '#374151', fontFamily: '"Malgun Gothic", sans-serif', fontSize: 11, attributionLogo: false },
       grid: { vertLines: { color: '#f3f4f6' }, horzLines: { color: '#f3f4f6' } },
       rightPriceScale: { borderColor: '#e5e7eb' },
       timeScale: { borderColor: '#e5e7eb', rightOffset: 4, barSpacing: 6 },
