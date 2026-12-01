@@ -144,6 +144,8 @@ table.cmp tr.bh td{background:#fafafa;color:#475569}
 h3.rh{font-size:14px;margin:4px 0 6px}
 #backBtn{display:none}
 #tkStrip{display:none}
+.nowp{font-size:12px;font-weight:700;padding:2px 9px;border-radius:10px;background:#f1f5f9;white-space:nowrap}
+.nowp.c-buy{background:#dcfce7;color:#166534}.nowp.c-hold{background:#ccfbf1;color:#115e59}.nowp.c-part{background:#fef3c7;color:#92400e}.nowp.c-sell{background:#fee2e2;color:#991b1b}.nowp.c-wait{color:#475569}
 @media (max-width:820px){
 html,body{height:100%;overflow:hidden}
 body{display:flex;flex-direction:column;height:100dvh;font-size:13px}
@@ -1263,6 +1265,20 @@ table.sig,table.cmp{font-size:11.5px}
     el.innerHTML = html;
     renderStrip();
   }
+  // 현재 시점(마지막 종가) 매수·매도 %와 보유 비중
+  function nowPct(R) {
+    var cs = R.S.method === 'nova' ? R.csum : R.S.method === 'fusion' ? R.fcsum : null;
+    if (!cs || cs.code === 'na' || !cs.state) return null;
+    var pos = cs.state.rem || 0, act = '', cls = 'c-wait';
+    function pc(u) { return Math.round(u * 100) + '%'; }
+    (cs.today || []).forEach(function (e) {
+      if (e.type === 'CX' || e.type === 'BD' || e.type === 'STOP') { act = '전량 매도'; cls = 'c-sell'; }
+      else if ((e.type === 'CS') && !act) { act = '−' + pc(e.unit || 0) + ' 매도'; cls = 'c-part'; }
+      else if ((e.type === 'CB' || e.type === 'BO' || e.type === 'LOW') && !act) { act = '+' + (e.unit != null ? pc(e.unit) : pc(pos)) + ' 매수'; cls = 'c-buy'; }
+    });
+    if (!act) { if (pos > 1e-9) { act = '보유 ' + pc(pos); cls = 'c-hold'; } else { act = cs.code === 'cout' && cs.label ? cs.label : '관망'; cls = 'c-wait'; } }
+    return { act: act, pos: pc(pos), cls: cls, today: !!(cs.today && cs.today.length && /매수|매도/.test(act)) };
+  }
   var STRIP_CLS = { breakout: 'c-buy', extended: 'c-hold', near: 'c-part', breakdown: 'c-sell', inside: 'c-wait', none: 'c-wait' };
   function renderStrip() {
     var st = $('tkStrip'); if (!st) return;
@@ -1271,7 +1287,9 @@ table.sig,table.cmp{font-size:11.5px}
       var d = DATA[tk] || {}, lab = d.loading ? '…' : d.err ? '오류' : '', cls = 'c-wait';
       if (d.R && d.R.summary) {
         var cs0 = d.R.S.method === 'nova' ? d.R.csum : d.R.S.method === 'fusion' ? d.R.fcsum : null;
-        if (cs0) { lab = cs0.label; cls = STRIP_CLS[CHUN_BADGE[cs0.code]] || 'c-wait'; }
+        var np = nowPct(d.R);
+        if (np) { lab = np.act; cls = np.cls; }
+        else if (cs0) { lab = cs0.label; cls = STRIP_CLS[CHUN_BADGE[cs0.code]] || 'c-wait'; }
         else { lab = STATUS_LABEL[d.R.summary.status]; cls = STRIP_CLS[d.R.summary.status] || 'c-wait'; }
       }
       h += '<button class="tks' + (tk === ST.sel ? ' on' : '') + '" data-tk="' + esc(tk) + '"><b>' + esc(tk) + '</b><span class="' + cls + '">' + esc(lab) + '</span></button>';
@@ -1388,6 +1406,8 @@ table.sig,table.cmp{font-size:11.5px}
     var chg = (b[n - 1].c / b[n - 2].c - 1) * 100;
     var h = '';
     h += '<div id="head"><span class="tk">' + esc(tk) + '</span><span class="px">' + fmt(s.price) + '</span><span class="chg ' + (chg >= 0 ? 'up' : 'dn') + '">' + sgn(chg) + '</span>';
+    var npH = nowPct(R);
+    if (npH) h += '<span class="nowp ' + npH.cls + '" title="마지막 종가(' + esc(s.date) + ') 기준 규칙 신호와 보유 비중">' + (npH.today ? '오늘 ' + esc(npH.act) + ' → 비중 ' + npH.pos : esc(npH.act)) + '</span>';
     h += '<span class="dt">' + esc(d.meta.name) + ' · ' + esc(s.date) + ' 기준</span>' + (d.meta.live ? '<span class="live">장중 — 미확정</span>' : '<span class="done">종가 확정</span>') + (s.halfDay ? '<span class="half" title="13시 조기 폐장일 — 거래량이 평소보다 적어 거래량 배수가 낮게 나옵니다">단축장 · 거래량 배수 왜곡</span>' : '') + '<span class="mtag m-' + mode + '" title="⚙ 설정 → 매매 방식에서 바꿀 수 있습니다">매매 방식: ' + (mode === 'fusion' ? E.FUSION_VARS[S.fusionVar] : E.METHODS[mode]) + '</span>' + (mode === 'fusion' ? '<span class="fvar">' + ['1', '2', '3'].map(function (v) { return '<button class="fvb' + (S.fusionVar === v ? ' on' : '') + '" data-fv="' + v + '" title="' + esc(E.FUSION_DESC[v]) + '">' + E.FUSION_SHORT[v] + '</button>'; }).join('') + '</span>' : '') + '<div id="toggles">' + tg('box', '<span class="sw" style="background:#16a34a"></span>박스') + (mode === 'classic' ? '' : tg('ma', '<span class="sw" style="background:' + NOVA_COLORS[1] + '"></span>천기누설 3선 리본')) + tg('sma30', '<span class="sw" style="background:#db2777"></span>30주선') + tg('vol', '거래량') + tg('sig', '신호 표시') + tg('stoch', '스토캐스틱') + '</div></div>';
     h += '<div id="cards">';
     // 카드1 단계
@@ -1755,7 +1775,7 @@ table.sig,table.cmp{font-size:11.5px}
         lt.setUTCMonth(lt.getUTCMonth() - (S.sigRange === '3m' ? 3 : 6));
         sigFrom = lt.toISOString().slice(0, 10);
       }
-      candle.setMarkers(MEV.filter(function (e) { return b[e.i].t >= sigFrom; }).map(function (e) { var mk = markerFor(e, b[e.i].t, S); if (isMobile()) mk.text = ''; return mk; }));
+      candle.setMarkers(MEV.filter(function (e) { return b[e.i].t >= sigFrom; }).map(function (e) { var mk = markerFor(e, b[e.i].t, S); if (isMobile() && e.i !== n - 1) mk.text = ''; return mk; }));
     }
     var st = null;
     if (show('stoch')) {
