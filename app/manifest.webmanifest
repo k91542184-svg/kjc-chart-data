@@ -1,0 +1,16 @@
+{
+  "name": "천기누설 · Stage Box 차트",
+  "short_name": "천기누설차트",
+  "description": "노바 천기누설 · Stage Box · 융합 종목 분석 차트 (GitHub 수집 시세)",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f6f9",
+  "theme_color": "#111827",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
