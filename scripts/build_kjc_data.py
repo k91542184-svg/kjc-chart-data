@@ -113,6 +113,99 @@ def _merge_recent(ticker, rows):
         return rows
 
 
+# ───────────── 무료 보조 출처 (Yahoo 가 특정 종목의 최근 날짜를 빠뜨릴 때만 사용)
+UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+      "Accept": "application/json, text/plain, */*", "Accept-Language": "en-US,en;q=0.9"}
+
+
+def _num(x):
+    return float(str(x).replace("$", "").replace(",", "").strip())
+
+
+def _from_nasdaq(ticker, since):
+    """api.nasdaq.com 무료 일봉 (최근 3개월) → [[date,o,h,l,c,v], ...]"""
+    import urllib.request
+    url = (f"https://api.nasdaq.com/api/quote/{ticker}/historical?assetclass=stocks"
+           f"&fromdate={since}&limit=120")
+    for cls in ("stocks", "etf"):
+        req = urllib.request.Request(url.replace("assetclass=stocks", f"assetclass={cls}"), headers=UA)
+        with urllib.request.urlopen(req, timeout=30) as r:
+            j = json.loads(r.read().decode("utf-8"))
+        rows = (((j or {}).get("data") or {}).get("tradesTable") or {}).get("rows") or []
+        out = []
+        for r in rows:
+            try:
+                m, d, y = r["date"].split("/")
+                out.append([f"{y}-{m}-{d}", _num(r["open"]), _num(r["high"]), _num(r["low"]), _num(r["close"]),
+                            int(_num(r.get("volume") or 0))])
+            except (KeyError, ValueError, AttributeError):
+                continue
+        if out:
+            return sorted(out)
+    return []
+
+
+def _from_stooq(ticker):
+    """stooq.com 무료 CSV 일봉 → [[date,o,h,l,c,v], ...]"""
+    import urllib.request
+    req = urllib.request.Request(f"https://stooq.com/q/d/l/?s={ticker.lower().replace('-', '.')}.us&i=d", headers=UA)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        txt = r.read().decode("utf-8", "replace")
+    out = []
+    for line in txt.splitlines()[1:]:
+        p = line.split(",")
+        if len(p) < 6:
+            continue
+        try:
+            out.append([p[0], float(p[1]), float(p[2]), float(p[3]), float(p[4]), int(float(p[5] or 0))])
+        except ValueError:
+            continue
+    return out[-120:]
+
+
+def patch_laggers(index):
+    """다른 종목보다 최신 날짜가 늦은 종목만 무료 보조 출처로 빠진 날짜를 채운다.
+    겹치는 날짜의 종가가 Yahoo 값과 1% 넘게 다르면(분할·수정주가 차이) 쓰지 않는다."""
+    if not index:
+        return
+    latest = max(t["to"] for t in index)
+    for t in index:
+        if t["to"] >= latest:
+            continue
+        tk, path = t["t"], os.path.join(DATA, f"{t['t']}.json")
+        try:
+            with open(path, encoding="utf-8") as f:
+                doc = json.load(f)
+        except Exception:  # noqa: BLE001
+            continue
+        rows = doc["rows"]
+        have = {r[0]: r for r in rows}
+        since = rows[-30][0] if len(rows) > 30 else rows[0][0]
+        for name, getter in (("nasdaq", lambda: _from_nasdaq(tk, since)), ("stooq", lambda: _from_stooq(tk))):
+            try:
+                ext = getter()
+            except Exception as e:  # noqa: BLE001
+                print(f"    · {tk} 보조 출처 {name} 실패: {e}", file=sys.stderr)
+                continue
+            ext = [r for r in ext if r[0] <= latest]
+            common = [r for r in ext if r[0] in have and r[0] >= since]
+            if not common:
+                print(f"    · {tk} {name}: 겹치는 날짜 없음 — 사용 안 함", file=sys.stderr)
+                continue
+            if any(abs(r[4] - have[r[0]][4]) / have[r[0]][4] > 0.01 for r in common[-5:]):
+                print(f"    · {tk} {name}: 기존 종가와 1% 넘게 달라 사용 안 함", file=sys.stderr)
+                continue
+            new = [r for r in ext if r[0] > rows[-1][0]]
+            if not new:
+                continue
+            doc["rows"] = rows + new
+            doc["source"] = doc.get("source", "") + f" · {new[0][0]}~{new[-1][0]} {name} 보완"
+            write_json(path, doc)
+            t.update({"n": len(doc["rows"]), "to": new[-1][0], "last": new[-1][4], "patched": name})
+            print(f"    ✓ {tk} {name} 보완: {rows[-1][0]} → {new[-1][0]} ({len(new)}일)")
+            break
+
+
 def _finite(x):
     return x == x and x not in (float("inf"), float("-inf"))
 
@@ -159,6 +252,9 @@ def main():
         })
         print(f"    ✓ {len(rows)}행 · {rows[0][0]} ~ {rows[-1][0]} · 종가 {rows[-1][4]}")
         time.sleep(SLEEP)
+
+    # Yahoo 가 최근 날짜를 빠뜨린 종목만 무료 보조 출처(Nasdaq → Stooq)로 채움
+    patch_laggers(index)
 
     # 목록에서 빠진 티커의 옛 파일은 남겨두되 index 에서는 제외한다
     write_json(os.path.join(DATA, "index.json"), {
