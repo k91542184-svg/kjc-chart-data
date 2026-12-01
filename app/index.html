@@ -143,46 +143,60 @@ table.cmp tr.bh td{background:#fafafa;color:#475569}
 .fr select.wide{width:330px}
 h3.rh{font-size:14px;margin:4px 0 6px}
 #backBtn{display:none}
+#tkStrip{display:none}
 @media (max-width:820px){
 html,body{height:100%;overflow:hidden}
 body{display:flex;flex-direction:column;height:100dvh;font-size:13px}
-#top{height:auto;flex:none;flex-wrap:wrap;gap:6px;padding:6px 8px calc(6px) 8px;padding-top:max(6px,env(safe-area-inset-top))}
-#top h1{font-size:14px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#top .sp{display:none}
-#modeBar{margin-left:0;order:3;width:100%}
-.mbtn{flex:1;padding:8px 4px}
-#top .upd{order:4;width:100%;font-size:11px}
-.tbtn{padding:7px 9px;font-size:12px}
+#top{height:auto;flex:none;flex-wrap:wrap;gap:5px;padding:5px 6px;padding-top:max(5px,env(safe-area-inset-top))}
+#top h1,#top .sp{display:none}
+#backBtn{display:inline-block}
+#modeBar{margin-left:0;flex:1;min-width:0}
+.mbtn{flex:1;padding:7px 2px;font-size:12px;white-space:nowrap}
+.tbtn{padding:7px 8px;font-size:12px}
 #rulesBtn .lb,#setBtn .lb,#refreshBtn .lb{display:none}
+#top .upd{order:9;width:100%;font-size:10.5px;line-height:1.2}
 #wrap{flex:1;min-height:0;height:auto;display:block;position:relative}
 #side{width:100%;height:100%;border-right:0}
-#main{height:100%;padding:6px 6px 30px;-webkit-overflow-scrolling:touch}
+#main{height:100%;padding:0 5px 24px;-webkit-overflow-scrolling:touch}
 body.mv-list #main{display:none}
 body.mv-chart #side{display:none}
-body.mv-chart #backBtn{display:inline-block}
-body.mv-chart #top h1{display:none}
-.wi{padding:13px 12px}
-.wi .grip{display:none}
+.wi{padding:13px 12px}.wi .grip{display:none}
 .wi .del{display:block;position:static;order:9;font-size:16px;padding:0 2px 0 8px}
 .wi .tk{width:62px;font-size:15px}
-#content{display:flex;flex-direction:column}
-#content>*{order:5}
-#head{order:1}#chartBox{order:2}#cards{order:3}
-#head .tk{font-size:19px}#head .px{font-size:17px}
-#cards{grid-template-columns:1fr}
-#toggles{margin:4px 0 0}
+#tkStrip{display:flex;gap:5px;overflow-x:auto;padding:5px 0;position:sticky;top:0;z-index:20;background:var(--bg);scrollbar-width:none}
+#tkStrip::-webkit-scrollbar{display:none}
+.tks{flex:none;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 8px;font-size:11px;line-height:1.25;text-align:center;color:var(--ink)}
+.tks b{display:block;font-size:12.5px}
+.tks.on{border-color:var(--blue);box-shadow:inset 0 -3px 0 var(--blue);background:#eff6ff}
+.tks .c-buy{color:var(--green)}.tks .c-hold{color:var(--teal)}.tks .c-sell{color:var(--red)}.tks .c-part{color:var(--amber)}.tks .c-wait{color:#6b7280}
+#head{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:2px 0 4px;scrollbar-width:none;white-space:nowrap}
+#head::-webkit-scrollbar{display:none}
+#head>*{flex:none}
+#head .tk{font-size:17px}#head .px{font-size:16px}#head .chg{font-size:13px}
+#head .dt{display:none}
+.mtag,.live,.done,.half{font-size:10.5px;padding:2px 6px}
+.fvb{font-size:11px;padding:3px 7px}
+#toggles{margin:0;flex-wrap:nowrap;gap:4px}
+.tg{padding:3px 8px;font-size:11px}
+#cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:6px;margin:4px 0;scrollbar-width:thin}
+#cards .card{flex:0 0 88%;scroll-snap-align:start;max-height:128px !important;overflow-y:auto !important;padding:6px 9px}
+.card .big{font-size:13px}.card .row,.card li{font-size:11.5px}
+#chartBox{padding:2px}
+#legend{position:static;font-size:10.5px;line-height:1.35;padding:2px 4px 3px;background:none;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+#legend::-webkit-scrollbar{display:none}
+#legend .lgn{display:none}
+#stoch{height:90px}
 table.sig,table.cmp{font-size:11.5px}
 #hist,#cmp{overflow-x:auto}
 .mbox{padding:14px 12px}
 .fr{flex-wrap:wrap}.fr select.wide{width:100%}
 .modal{padding:10px 6px}
-#legend{font-size:11px;left:6px;top:6px}
 }
 </style>
 </head>
-<body class="mv-list">
+<body class="mv-chart">
 <div id="top">
-  <button class="tbtn" id="backBtn">◀ 목록</button>
+  <button class="tbtn" id="backBtn">☰</button>
   <h1>📦 천기누설 · Stage Box 차트</h1>
   <div id="modeBar" title="매매 방식 바로 전환 (⚙ 설정의 매매 방식과 같음)">
     <button class="mbtn" data-m="nova">천기누설</button><button class="mbtn" data-m="classic">Stage Box</button><button class="mbtn" data-m="fusion">융합</button>
@@ -200,7 +214,7 @@ table.sig,table.cmp{font-size:11.5px}
     <div id="list"></div>
     <div id="sideFoot">미국장 마감 후 일봉 기준 · GitHub 수집 시세(kjc-chart-data, 장 마감 후 하루 1회 갱신)<br>종목을 누르면 차트 · ✕로 삭제 · 추가한 종목은 수집 목록에 있어야 시세가 나옵니다</div>
   </aside>
-  <main id="main"><div id="content"></div></main>
+  <main id="main"><div id="tkStrip"></div><div id="content"></div></main>
 </div>
 <div class="modal" id="setModal"><div class="mbox">
   <h2>⚙ 설정</h2><div class="msub">바꾼 값은 모든 종목에 바로 적용되고 저장됩니다.</div>
@@ -1247,6 +1261,24 @@ table.sig,table.cmp{font-size:11.5px}
     });
     if (!ST.tickers.length) html = '<div style="padding:16px;color:#6b7280;font-size:13px">위 입력창에 티커를 넣고 추가하세요.</div>';
     el.innerHTML = html;
+    renderStrip();
+  }
+  var STRIP_CLS = { breakout: 'c-buy', extended: 'c-hold', near: 'c-part', breakdown: 'c-sell', inside: 'c-wait', none: 'c-wait' };
+  function renderStrip() {
+    var st = $('tkStrip'); if (!st) return;
+    var h = '';
+    ST.tickers.forEach(function (tk) {
+      var d = DATA[tk] || {}, lab = d.loading ? '…' : d.err ? '오류' : '', cls = 'c-wait';
+      if (d.R && d.R.summary) {
+        var cs0 = d.R.S.method === 'nova' ? d.R.csum : d.R.S.method === 'fusion' ? d.R.fcsum : null;
+        if (cs0) { lab = cs0.label; cls = STRIP_CLS[CHUN_BADGE[cs0.code]] || 'c-wait'; }
+        else { lab = STATUS_LABEL[d.R.summary.status]; cls = STRIP_CLS[d.R.summary.status] || 'c-wait'; }
+      }
+      h += '<button class="tks' + (tk === ST.sel ? ' on' : '') + '" data-tk="' + esc(tk) + '"><b>' + esc(tk) + '</b><span class="' + cls + '">' + esc(lab) + '</span></button>';
+    });
+    st.innerHTML = h;
+    var on = st.querySelector('.tks.on');
+    if (on && on.scrollIntoView) { var l = on.offsetLeft - st.clientWidth / 2 + on.offsetWidth / 2; st.scrollLeft = Math.max(0, l); }
   }
   function addTicker() {
     var tk = normTicker($('addInp').value);
@@ -1537,11 +1569,12 @@ table.sig,table.cmp{font-size:11.5px}
     var cards = Array.prototype.slice.call(c.children);
     cards.forEach(function (x) { x.style.maxHeight = ''; x.style.overflowY = ''; });
     var oneRow = !cards.length || cards[cards.length - 1].offsetTop === cards[0].offsetTop;
+    if (isMobile()) oneRow = false;
     if (oneRow) cards.forEach(function (x) { x.style.maxHeight = CARD_MAX + 'px'; x.style.overflowY = 'auto'; });
     var top = cb.getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop;
     var other = cb.offsetHeight - el.offsetHeight;
     var h = Math.max(CHART_MIN, Math.floor(m.clientHeight - top - other - 12));
-    if (isMobile()) h = Math.max(300, Math.min(560, Math.floor(window.innerHeight * 0.52)));
+    if (isMobile()) h = Math.max(240, Math.floor(m.clientHeight - top - other - 28));
     if (Math.abs(h - el.offsetHeight) > 1) {
       el.style.height = h + 'px';
       if (charts) try { charts.main.applyOptions({ height: h }); } catch (e) { }
@@ -1678,7 +1711,7 @@ table.sig,table.cmp{font-size:11.5px}
         var up = x.c >= x.o;
         return { time: x.t, value: x.v, color: strong ? (up ? 'rgba(22,163,74,.85)' : 'rgba(220,38,38,.85)') : (up ? 'rgba(22,163,74,.28)' : 'rgba(220,38,38,.28)') };
       }));
-      vs.attachPrimitive(volLabelPrimitive(b, R.volRatio, S.volLabel, S.volStrong));
+      vs.attachPrimitive(volLabelPrimitive(b, R.volRatio, isMobile() ? Math.max(S.volLabel, S.volStrong) : S.volLabel, S.volStrong));
     }
     if (show('sma30')) {
       var s30 = chart.addLineSeries({ color: '#db2777', lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
@@ -1722,11 +1755,11 @@ table.sig,table.cmp{font-size:11.5px}
         lt.setUTCMonth(lt.getUTCMonth() - (S.sigRange === '3m' ? 3 : 6));
         sigFrom = lt.toISOString().slice(0, 10);
       }
-      candle.setMarkers(MEV.filter(function (e) { return b[e.i].t >= sigFrom; }).map(function (e) { return markerFor(e, b[e.i].t, S); }));
+      candle.setMarkers(MEV.filter(function (e) { return b[e.i].t >= sigFrom; }).map(function (e) { var mk = markerFor(e, b[e.i].t, S); if (isMobile()) mk.text = ''; return mk; }));
     }
     var st = null;
     if (show('stoch')) {
-      st = LC.createChart(sel, baseOpts(sel, 120));
+      st = LC.createChart(sel, baseOpts(sel, isMobile() ? 90 : 120));
       st.applyOptions({ rightPriceScale: { scaleMargins: { top: 0.08, bottom: 0.08 } } });
       var ks = st.addLineSeries({ color: '#2563eb', lineWidth: 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: { type: 'price', precision: 1, minMove: 0.1 } });
       ks.setData(lineData(b, R.stoch.k));
@@ -1738,14 +1771,16 @@ table.sig,table.cmp{font-size:11.5px}
       chart.timeScale().subscribeVisibleLogicalRangeChange(function (r) { if (lock || !r) return; lock = true; st.timeScale().setVisibleLogicalRange(r); lock = false; });
       st.timeScale().subscribeVisibleLogicalRangeChange(function (r) { if (lock || !r) return; lock = true; chart.timeScale().setVisibleLogicalRange(r); lock = false; });
     }
-    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - (isMobile() ? 90 : 260)), to: n + 3 });
+    var vr0 = { from: Math.max(0, n - (isMobile() ? 60 : 260)), to: n + 3 };
+    chart.timeScale().setVisibleLogicalRange(vr0);
+    if (isMobile()) setTimeout(function () { try { chart.timeScale().setVisibleLogicalRange(vr0); } catch (e) { } }, 250);
     // 범례
     var idx = {};
     b.forEach(function (x, i) { idx[x.t] = i; });
     function legend(i) {
       var x = b[i], vr = R.volRatio[i], k = R.stoch.k[i];
       if (nv) {
-        $('legend').innerHTML = '<span class="t">' + esc(tk) + ' ' + esc(x.t) + '</span> 시 ' + fmt(x.o) + ' 고 ' + fmt(x.h) + ' 저 ' + fmt(x.l) + ' 종 <b>' + fmt(x.c) + '</b> <span style="color:#6b7280">(실제 시세 · 캔들은 하이킨아시, 검정 굵은 선 = 종가)</span><br>거래량 ' + Number(x.v).toLocaleString('en-US') + ' (' + E.fmtR(vr) + ')' + (mode === 'fusion' ? ' · %K ' + (k == null ? '-' : k.toFixed(0)) : '') +
+        $('legend').innerHTML = '<span class="t">' + esc(tk) + ' ' + esc(x.t) + '</span> 시 ' + fmt(x.o) + ' 고 ' + fmt(x.h) + ' 저 ' + fmt(x.l) + ' 종 <b>' + fmt(x.c) + '</b> <span class="lgn" style="color:#6b7280">(실제 시세 · 캔들은 하이킨아시, 검정 굵은 선 = 종가)</span><br>거래량 ' + Number(x.v).toLocaleString('en-US') + ' (' + E.fmtR(vr) + ')' + (mode === 'fusion' ? ' · %K ' + (k == null ? '-' : k.toFixed(0)) : '') +
           R.nema.map(function (a, m) { return ' · <span style="color:' + NOVA_COLORS[m] + ';font-weight:' + (m === 0 ? 400 : 600) + '">EMA' + P[m] + (m === 3 ? '(기준)' : '') + ' ' + fmt(a[i]) + '</span>'; }).join('');
         return;
       }
@@ -1916,11 +1951,14 @@ table.sig,table.cmp{font-size:11.5px}
   function setView(v) {
     document.body.classList.toggle('mv-list', v === 'list');
     document.body.classList.toggle('mv-chart', v === 'chart');
-    if (v === 'chart') { try { history.pushState({ v: 'chart' }, ''); } catch (e) { } setTimeout(function () { try { fitCards(); } catch (e) { } }, 60); }
+    if (v === 'chart') setTimeout(function () { try { fitCards(); } catch (e) { } }, 60);
   }
-  window.addEventListener('popstate', function () { if (document.body.classList.contains('mv-chart')) setView('list'); });
   function init() {
-    $('backBtn').onclick = function () { if (history.state && history.state.v === 'chart') history.back(); else setView('list'); };
+    $('backBtn').onclick = function () { setView(document.body.classList.contains('mv-list') ? 'chart' : 'list'); };
+    $('tkStrip').addEventListener('click', function (e) {
+      var it = e.target.closest ? e.target.closest('.tks') : null;
+      if (it) { ST.sel = it.getAttribute('data-tk'); saveState(); renderAll(); }
+    });
     if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js'); } catch (e) { } }
     if (!window.LightweightCharts || !E) { document.body.innerHTML = '<p style="padding:30px">차트 라이브러리를 불러오지 못했습니다.</p>'; return; }
     $('addBtn').onclick = addTicker;
