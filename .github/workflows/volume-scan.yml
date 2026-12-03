@@ -1,0 +1,31 @@
+name: 거래량 급증 스캔 (S&P500·나스닥100·다우)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["scan/request.txt"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kjc-data
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -q "yfinance>=0.2.40" pandas lxml
+      - run: python scripts/volume_scan.py
+      - name: 결과 저장
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add scan/volume_scan.json
+          git commit -m "거래량 스캔 결과 $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 5; done
