@@ -16,13 +16,16 @@ def add(tks, name):
         if t and t != "NAN":
             idx.setdefault(t, []).append(name)
 
-for tb in wiki("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"):
-    if "Symbol" in tb.columns: add(tb["Symbol"], "S&P500"); break
-for tb in wiki("https://en.wikipedia.org/wiki/Nasdaq-100"):
-    c = "Ticker" if "Ticker" in tb.columns else ("Symbol" if "Symbol" in tb.columns else None)
-    if c and len(tb) > 90: add(tb[c], "NASDAQ100"); break
-for tb in wiki("https://en.wikipedia.org/wiki/Dow_Jones_Industrial_Average"):
-    if "Symbol" in tb.columns and len(tb) >= 30: add(tb["Symbol"], "DOW30"); break
+def pick(url, name, lo, hi):
+    for tb in wiki(url):
+        cols = [c for c in tb.columns if any(w in str(c) for w in ("Symbol", "Ticker"))]
+        if cols and lo <= len(tb) <= hi:
+            add(tb[cols[0]], name); return
+    print("목록 못 읽음:", name)
+
+pick("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "S&P500", 480, 520)
+pick("https://en.wikipedia.org/wiki/Nasdaq-100", "NASDAQ100", 95, 110)
+pick("https://en.wikipedia.org/wiki/Dow_Jones_Industrial_Average", "DOW30", 28, 32)
 print({k: sum(k in v for v in idx.values()) for k in ("S&P500", "NASDAQ100", "DOW30")})
 
 tks = sorted(idx)
