@@ -33,7 +33,9 @@ button{font-family:inherit;font-size:13px;cursor:pointer}
 .wi{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer;position:relative}
 .wi:hover{background:#f8fafc}
 .wi.on{background:#eff6ff;box-shadow:inset 3px 0 0 var(--blue)}
-.wi .tk{font-weight:700;width:50px}
+.wi .tk{font-weight:700;width:62px;white-space:nowrap}
+.wbx{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:1px}
+.wbx.up{background:#16a34a}.wbx.dn{background:#dc2626}
 .wi .px{flex:1;text-align:right;font-variant-numeric:tabular-nums}
 .wi .px small{display:block;font-size:11px;white-space:nowrap}
 .wi .del{position:absolute;right:4px;top:3px;border:0;background:none;color:#9ca3af;font-size:14px;display:none;padding:0 4px}
@@ -164,7 +166,7 @@ body.mv-list #main{display:none}
 body.mv-chart #side{display:none}
 .wi{padding:13px 12px}.wi .grip{display:none}
 .wi .del{display:block;position:static;order:9;font-size:16px;padding:0 2px 0 8px}
-.wi .tk{width:62px;font-size:15px}
+.wi .tk{width:74px;font-size:15px}
 #tkStrip{display:flex;gap:5px;overflow-x:auto;padding:5px 0;position:sticky;top:0;z-index:20;background:var(--bg);scrollbar-width:none}
 #tkStrip::-webkit-scrollbar{display:none}
 .tks{flex:none;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 8px;font-size:11px;line-height:1.25;text-align:center;color:var(--ink)}
@@ -1244,6 +1246,28 @@ table.sig,table.cmp{font-size:11.5px}
 
   // ------------------------------------------------------------ 관심 종목
   var STATUS_LABEL = { inside: '박스 내부', near: '하단 근접', breakout: '상단 돌파', extended: '지난 돌파', breakdown: '하단 이탈', none: '박스 없음' };
+
+  // 박스 점 (v1.4.1, 장원 차트와 같은 규칙): 일봉 '지금 박스'(마지막 확정 Darvas 박스, 장중 진행 중인 오늘 봉 제외) 기준
+  //   종가(장중이면 현재가)가 상단 위 = 녹색 점, 하단 아래 = 빨간 점, 박스 안·박스 없음 = 점 없음
+  var boxDotCache = {};
+  function boxDotOf(tk) {
+    var d = DATA[tk];
+    if (!d || !d.bars || d.bars.length < 5 || !d.R) return null;
+    var b = d.bars, last = b[b.length - 1], live = !!(d.meta && d.meta.live), K = (d.R.S && d.R.S.darvasK) || 3;
+    var key = b.length + '|' + last.t + '|' + last.c + '|' + live + '|' + K, c = boxDotCache[tk];
+    if (c && c.key === key) return c.st;
+    var bs = E.findBoxes(live ? b.slice(0, -1) : b, K), bx = bs.length ? bs[bs.length - 1] : null, st = null, nm = live ? '현재가 ' : '종가 ';
+    if (bx) {
+      if (last.c > bx.top) st = { k: 'up', t: '박스 상단 돌파 — ' + nm + fmt(last.c) + ' > 상단 ' + fmt(bx.top) };
+      else if (last.c < bx.bottom) st = { k: 'dn', t: '박스 하단 이탈 — ' + nm + fmt(last.c) + ' < 하단 ' + fmt(bx.bottom) };
+    }
+    boxDotCache[tk] = { key: key, st: st };
+    return st;
+  }
+  function boxDotHtml(tk) {
+    var st = boxDotOf(tk);
+    return st ? '<span class="wbx ' + st.k + '" title="' + esc(st.t) + '"></span>' : '';
+  }
   var dragTk = null, listDirty = false;
   function renderList() {
     if (dragTk) { listDirty = true; return; }
@@ -1259,7 +1283,7 @@ table.sig,table.cmp{font-size:11.5px}
         var b = d.bars, chg = (b[b.length - 1].c / b[b.length - 2].c - 1) * 100;
         px = fmt(s.price) + '<small class="' + (chg >= 0 ? 'up' : 'dn') + '">' + sgn(chg) + (s.stage ? ' · ' + s.stage + '단계' : '') + '</small>';
       } else badge = '<span class="badge b-load">대기</span>';
-      html += '<div class="wi' + (tk === ST.sel ? ' on' : '') + '" draggable="true" title="마우스로 끌어서 순서 변경" data-tk="' + esc(tk) + '"><span class="grip">⋮⋮</span><span class="tk">' + esc(tk) + (d.R && d.R.summary && d.R.summary.wideBox && d.R.S.method !== 'nova' ? '<span class="wd" title="박스 폭 ' + d.R.summary.boxWidth.toFixed(0) + '% — 예약 매수 보류">⚠</span>' : '') + '</span>' + badge + '<span class="px">' + px + '</span><button class="del" title="목록에서 삭제" data-del="' + esc(tk) + '">✕</button></div>';
+      html += '<div class="wi' + (tk === ST.sel ? ' on' : '') + '" draggable="true" title="마우스로 끌어서 순서 변경" data-tk="' + esc(tk) + '"><span class="grip">⋮⋮</span><span class="tk">' + boxDotHtml(tk) + esc(tk) + (d.R && d.R.summary && d.R.summary.wideBox && d.R.S.method !== 'nova' ? '<span class="wd" title="박스 폭 ' + d.R.summary.boxWidth.toFixed(0) + '% — 예약 매수 보류">⚠</span>' : '') + '</span>' + badge + '<span class="px">' + px + '</span><button class="del" title="목록에서 삭제" data-del="' + esc(tk) + '">✕</button></div>';
     });
     if (!ST.tickers.length) html = '<div style="padding:16px;color:#6b7280;font-size:13px">위 입력창에 티커를 넣고 추가하세요.</div>';
     el.innerHTML = html;
@@ -1292,7 +1316,7 @@ table.sig,table.cmp{font-size:11.5px}
         else if (cs0) { lab = cs0.label; cls = STRIP_CLS[CHUN_BADGE[cs0.code]] || 'c-wait'; }
         else { lab = STATUS_LABEL[d.R.summary.status]; cls = STRIP_CLS[d.R.summary.status] || 'c-wait'; }
       }
-      h += '<button class="tks' + (tk === ST.sel ? ' on' : '') + '" data-tk="' + esc(tk) + '"><b>' + esc(tk) + '</b><span class="' + cls + '">' + esc(lab) + '</span></button>';
+      h += '<button class="tks' + (tk === ST.sel ? ' on' : '') + '" data-tk="' + esc(tk) + '"><b>' + boxDotHtml(tk) + esc(tk) + '</b><span class="' + cls + '">' + esc(lab) + '</span></button>';
     });
     st.innerHTML = h;
     var on = st.querySelector('.tks.on');
