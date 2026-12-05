@@ -594,7 +594,7 @@ body:not([data-lens="custom"]) .mctl .mind{display:none}
       <button id="mCol" class="ghost ic" aria-label="캔들 색 바꾸기">색</button><button id="mGear" class="ghost ic" aria-label="이평선 스타일">⚙</button><button id="mAll" class="ghost ic" title="상장 이후 전체 기간 보기">전체</button><button id="mFit" class="ghost ic" aria-label="최근 봉으로" title="최근 봉으로">↺</button><button id="mCtl" class="ghost ic" aria-pressed="false">설정</button><button id="mClassic" class="ghost ic desk">기존 화면</button></div>
     <div class="lens"><div class="seg" role="group" aria-label="보기 모드"><button data-lens="simple">기본</button><button data-lens="buy"><span class="b">▲</span> 매수 관점</button><button data-lens="sell"><span class="s">▼</span> 매도 관점</button><button data-lens="custom">직접 선택</button></div><span class="lens-d" id="lensD"></span></div>
     <div class="mind">
-      <button data-mov="ovGreen" title="녹색캔들(1단 매도 경고 · 근사)">녹색캔들</button><button data-mov="ovLight">신호등</button><button data-mov="ovOpen">시가</button><button data-mov="ovDbl">더블차트</button><button data-mov="ovPass">합격여부</button><button data-mov="ovStage">이평박스</button><button data-mov="ovSig">기법신호</button>
+      <button data-mov="ovGreen" title="녹색캔들(1단 매도 경고 · 근사)">녹색캔들</button><button data-mov="ovLight">신호등</button><button data-mov="ovOpen">시가</button><button data-mov="ovDbl">더블차트</button><button data-mov="ovPass">합격여부</button><button data-mov="ovStage">이평박스</button><button data-mov="ovSyn" title="일·주봉 위에 연속된 같은 색 월봉을 하나로 합쳐 박스로 표시">합성월봉</button><button data-mov="ovSig">기법신호</button>
       <button data-mov="ovKupso">급소</button><button data-mov="ovHL">최고·최저</button><button data-mov="ovBox">전고·전저</button><button data-mov="ovZone">마틴겔존</button><button data-mov="ovPivot">저점선</button><button data-mov="ovVol">거래량</button><button data-mov="ovPsy">심리도</button>
     </div>
   </div>
@@ -615,6 +615,7 @@ body:not([data-lens="custom"]) .mctl .mind{display:none}
       <label class="tog"><input type="checkbox" id="ov333" checked>3:3:3</label>
       <label class="tog"><input type="checkbox" id="ovLight" checked>신호등</label>
       <label class="tog"><input type="checkbox" id="ovDbl" checked>더블차트</label>
+      <label class="tog"><input type="checkbox" id="ovSyn">합성월봉</label>
       <label class="tog"><input type="checkbox" id="ovHL" checked>최고·최저</label>
       <label class="tog"><input type="checkbox" id="ovOpen" checked>시가</label>
       <label class="tog"><input type="checkbox" id="ovPass" checked>합격여부</label>
@@ -1717,6 +1718,17 @@ function draw(){
     var dl=(tf==="M"?ht.slice(0,7):(tf==="W"?ht.slice(0,10)+" 주":ht.slice(0,16)+" ("+wd+")")).replace(/-/g,".");
     ctx.font='600 11px "IBM Plex Mono", monospace';var dw=ctx.measureText(dl).width+12,dx=Math.max(x0,Math.min(x1-dw,hx-dw/2)),dy=H-padB+3;
     ctx.fillStyle=cssv("--ink");ctx.fillRect(dx,dy,dw,18);ctx.fillStyle=cssv("--bg");ctx.fillText(dl,dx+6,dy+13);}
+  if(hover!=null&&render.mouseY!=null&&render.dblBoxes&&render.dblBoxes.length&&!noteDrag){
+    var mx=render.mouseX,my=render.mouseY,B=null;
+    render.dblBoxes.forEach(function(b){if(mx>=b.x&&mx<=b.x+b.w&&my>=b.y1-2&&my<=b.y1+b.h+2)B=b;});
+    if(B){var bc=B.up?cssv("--up"):cssv("--down"),ym=function(t){return String(t).slice(0,7).replace("-",".");};
+      var l1=(B.cnt>1?ym(B.t)+"~"+ym(B.t2)+" 합성월봉("+B.cnt+"개월)":ym(B.t)+" 월봉")+"  "+(B.pct>=0?"+":"")+B.pct.toFixed(2)+"%";
+      var l2=(B.hasPrev?(B.cnt>1?"직전 달 종가 ":"전월 종가 ")+fmt(B.pc):(B.cnt>1?"시가 ":"월 시가 ")+fmt(B.mo))+" → 종가 "+fmt(B.mc);
+      ctx.font='600 12px "IBM Plex Sans KR", sans-serif';var w1=ctx.measureText(l1).width;ctx.font='11px "IBM Plex Sans KR", sans-serif';var w2=ctx.measureText(l2).width;
+      var tw2=Math.max(w1,w2)+14,th2=38,tx=Math.max(x0+2,Math.min(x1-tw2-2,B.x+B.w/2-tw2/2)),ty=B.y1-th2-6;if(ty<padT+2)ty=B.y1+B.h+6;
+      ctx.fillStyle=cssv("--surface");ctx.strokeStyle=bc;ctx.lineWidth=1;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(tx+.5,ty+.5,tw2,th2,5);else ctx.rect(tx+.5,ty+.5,tw2,th2);ctx.fill();ctx.stroke();
+      ctx.font='600 12px "IBM Plex Sans KR", sans-serif';ctx.fillStyle=bc;ctx.fillText(l1,tx+7,ty+16);
+      ctx.font='11px "IBM Plex Sans KR", sans-serif';ctx.fillStyle=cssv("--muted");ctx.fillText(l2,tx+7,ty+31);}}
 }
 function readout(i){
   var bars=render.bars; if(!bars.length){$("ro").innerHTML="";return;}
@@ -2057,12 +2069,13 @@ cv.addEventListener("mousemove",function(e){
   if(Date.now()-lastTouch<800)return;
   var g=render.geo;if(!g)return;
   var r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  render.mouseY=y;render.mouseX=x;
   if(lvDrag||noteDrag)return;
   if(dragX==null) cv.style.cursor=noteHit(x,y)?"move":(nearLevel(y)?"ns-resize":"crosshair");
   var i=Math.round(g.start+(x-g.x0-g.bw/2)/g.bw);
   if(i<g.start)i=g.start;if(i>g.end)i=g.end;
   hover=i;draw();readout(i);});
-cv.addEventListener("mouseleave",function(){if(Date.now()-lastTouch<800)return;if(!lvDrag){hover=null;draw();readout(null);}});
+cv.addEventListener("mouseleave",function(){render.mouseY=null;if(Date.now()-lastTouch<800)return;if(!lvDrag){hover=null;draw();readout(null);}});
 window.addEventListener("mousemove",function(e){
   var g=render.geo;if(!g)return;
   if(noteDrag){var r0=cv.getBoundingClientRect(),nx=e.clientX-r0.left-noteDrag.ox,ny=e.clientY-r0.top-noteDrag.oy;
@@ -2813,12 +2826,28 @@ function drawExtrasBack(g,start,end){
         ctx.fillStyle=turn?"#F2B705":cssv(s1>=0?"--up":"--down");ctx.globalAlpha=turn?1:.55;ctx.fillRect(g.X(i)-g.bw/2,g.padT+g.priceH-5,g.bw+0.5,5);ctx.globalAlpha=1;}}
     ctx.fillStyle=cssv("--muted");ctx.font='10px "IBM Plex Mono", monospace';ctx.fillText("신호등 "+p+(tf==="M"?"개월선":"선"),g.x0+3,g.padT+g.priceH-(lens==="custom"?4:9));}}
   /* 더블차트: 일·주봉 위에 월봉 몸통(월 시가~월 종가)을 박스로 — 월양봉 빨강 / 월음봉 파랑 */
-  if($("ovDbl").checked&&(tf==="D"||tf==="W")){
+  render.dblBoxes=[];
+  /* (v1.0.8) 합성월봉: 연속된 같은 색(양봉·음봉) 달을 하나로 합침 — 시가=첫 달 시가, 종가=마지막 달 종가 */
+  if($("ovSyn").checked&&(tf==="D"||tf==="W")){
+    if(render._synBars!==bars){var ms=[],q=0;while(q<bars.length){var mk=String(bars[q].t).slice(0,7),e2=q;while(e2+1<bars.length&&String(bars[e2+1].t).slice(0,7)===mk)e2++;
+        ms.push({s:q,e:e2,o:bars[q].o,c:bars[e2].c,up:bars[e2].c>=bars[q].o});q=e2+1;}
+      var runs=[];ms.forEach(function(m){var r=runs[runs.length-1];if(r&&r.up===m.up){r.e=m.e;r.c=m.c;r.mc++;}else runs.push({s:m.s,e:m.e,o:m.o,c:m.c,up:m.up,mc:1});});
+      render._synBars=bars;render._synRuns=runs;}
+    render._synRuns.forEach(function(m){if(m.e<start||m.s>end)return;
+      var a0=Math.max(m.s,start),a1=Math.min(m.e,end),y1=g.Y(Math.max(m.o,m.c)),y2=g.Y(Math.min(m.o,m.c)),x=g.X(a0)-g.bw/2,w=(a1-a0+1)*g.bw,h=Math.max(1,y2-y1);
+      ctx.fillStyle=cssv(m.up?"--mbup":"--mbdn");ctx.fillRect(x,y1,w,h);
+      ctx.strokeStyle=cssv(m.up?"--up":"--down");ctx.globalAlpha=.5;ctx.lineWidth=1.2;ctx.strokeRect(x+.5,y1+.5,w-1,Math.max(1,h-1));ctx.globalAlpha=1;
+      var pc=m.s>0?bars[m.s-1].c:m.o;
+      render.dblBoxes.push({x:x,y1:y1,w:w,h:h,t:bars[m.s].t,t2:bars[m.e].t,cnt:m.mc,pct:(m.c-pc)/pc*100,up:m.c>=pc,mo:m.o,mc:m.c,pc:pc,hasPrev:m.s>0});});
+  }
+  else if($("ovDbl").checked&&(tf==="D"||tf==="W")){
     var oc={};bars.forEach(function(b){var k=String(b.t).slice(0,7);if(!oc[k])oc[k]={o:b.o,c:b.c};else oc[k].c=b.c;});
     var i2=start;while(i2<=end){var k=String(bars[i2].t).slice(0,7),j=i2;while(j+1<=end&&String(bars[j+1].t).slice(0,7)===k)j++;
       var up=oc[k].c>=oc[k].o,y1=g.Y(Math.max(oc[k].o,oc[k].c)),y2=g.Y(Math.min(oc[k].o,oc[k].c)),x=g.X(i2)-g.bw/2,w=(j-i2+1)*g.bw;
       ctx.fillStyle=cssv(up?"--mbup":"--mbdn");ctx.fillRect(x,y1,w,Math.max(1,y2-y1));
       ctx.strokeStyle=cssv(up?"--up":"--down");ctx.globalAlpha=.35;ctx.lineWidth=1;ctx.strokeRect(x+.5,y1+.5,w-1,Math.max(1,y2-y1)-1);ctx.globalAlpha=1;
+      var fi=i2;while(fi>0&&String(bars[fi-1].t).slice(0,7)===k)fi--;var pc0=fi>0?bars[fi-1].c:oc[k].o;
+      render.dblBoxes.push({x:x,y1:y1,w:w,h:Math.max(1,y2-y1),t:bars[fi].t,t2:bars[j].t,cnt:1,pct:(oc[k].c-pc0)/pc0*100,up:oc[k].c>=pc0,mo:oc[k].o,mc:oc[k].c,pc:pc0,hasPrev:fi>0});
       i2=j+1;}
   }
 }
@@ -2858,14 +2887,14 @@ document.querySelectorAll("[data-mview]").forEach(function(b){b.addEventListener
 document.querySelectorAll("[data-mtf]").forEach(function(b){b.addEventListener("click",function(){var t=document.querySelector('[data-tf="'+b.dataset.mtf+'"]');if(t)t.click();});});
 document.querySelectorAll("[data-mov]").forEach(function(b){var cb=$(b.dataset.mov);b.setAttribute("aria-pressed",String(cb.checked));
   b.addEventListener("click",function(){cb.checked=!cb.checked;cb.dispatchEvent(new Event("change"));b.setAttribute("aria-pressed",String(cb.checked));});});
-["ovGreen","ovLight","ovDbl","ovHL","ovOpen","ovPass","ovPsy"].forEach(function(id){$(id).addEventListener("change",function(){draw();if(id==="ovGreen")paintMTop();var s=lsGet("kjc.ov2",{});s[id]=this.checked;lsSet("kjc.ov2",s);});});
+["ovGreen","ovLight","ovDbl","ovSyn","ovHL","ovOpen","ovPass","ovPsy"].forEach(function(id){$(id).addEventListener("change",function(){draw();if(id==="ovGreen")paintMTop();var s=lsGet("kjc.ov2",{});s[id]=this.checked;lsSet("kjc.ov2",s);});});
 $("lightSel").value=String(lightP);$("lightSel").addEventListener("change",function(){lightP=+this.value;lsSet("kjc.lightP",lightP);draw();});
 $("psySel").value=String(psyN);$("psySel").addEventListener("change",function(){psyN=+this.value;lsSet("kjc.psyN",psyN);if(render.bars.length){render.psy=psyLine(render.bars,psyN);render.green=greenCandles(render.bars,render.mas);}draw();readout(hover);});
-(function(){var s=lsGet("kjc.ov2",{});["ovGreen","ovLight","ovDbl","ovHL","ovOpen","ovPass","ovPsy"].forEach(function(id){if(s[id]!=null){$(id).checked=!!s[id];var b=document.querySelector('[data-mov="'+id+'"]');if(b)b.setAttribute("aria-pressed",String(!!s[id]));}});})();
+(function(){var s=lsGet("kjc.ov2",{});["ovGreen","ovLight","ovDbl","ovSyn","ovHL","ovOpen","ovPass","ovPsy"].forEach(function(id){if(s[id]!=null){$(id).checked=!!s[id];var b=document.querySelector('[data-mov="'+id+'"]');if(b)b.setAttribute("aria-pressed",String(!!s[id]));}});})();
 /* ---- 보기 모드: 14개 표시 항목을 목적별 묶음으로 ---- */
-var lens,OV_IDS=["ovGreen","ovLight","ovOpen","ovDbl","ovPass","ovStage","ovSig","ovKupso","ovHL","ovBox","ovZone","ovPivot","ovVol","ovPsy","ov333"];
+var lens,OV_IDS=["ovGreen","ovLight","ovOpen","ovDbl","ovSyn","ovPass","ovStage","ovSig","ovKupso","ovHL","ovBox","ovZone","ovPivot","ovVol","ovPsy","ov333"];
 var LENS={simple:["ovVol"],buy:["ovVol"],sell:["ovVol"]};   /* (v1.0.8) 차트 위 기법 신호는 모두 끄고, 기법은 직접 입력(내 기법 메모)으로 */
-var SIG_OFF=["ov333","ovSig","ovLight","ovStage","ovKupso","ovGreen","ovPass","ovZone","ovPivot"];   /* (v1.0.7) 차트에는 핵심 매수·매도(3:3:3)만 — 33패턴 신호 이름표·신호등 띠는 「직접 선택」에서만 */
+var SIG_OFF=["ov333","ovSig","ovLight","ovKupso","ovGreen","ovPass","ovZone","ovPivot"];   /* (v1.0.7) 차트에는 핵심 매수·매도(3:3:3)만 — 33패턴 신호 이름표·신호등 띠는 「직접 선택」에서만 */
 var LENS_D={simple:"캔들 · 이평선 · 거래량 · 핵심 매수·매도(3:3:3)만 표시합니다",
   buy:"매수 신호 ▲ · 박스 상단(돌파 기준) · 전고점 · 이평 저점이 높아지는지",
   sell:"매도 신호 ▼ · 급소(데드크로스) · 녹색캔들 · 전저점 · 심리도 과열",
@@ -2990,10 +3019,12 @@ if(window.claude&&window.claude.use){
 <style id="v108Css">
 /* (v1.0.8) 차트 위 기법 신호 끄기 — 보기 모드·신호 토글 숨김 */
 .mctl .lens{display:none!important}
-.mctl .mind [data-mov="ovGreen"],.mctl .mind [data-mov="ovLight"],.mctl .mind [data-mov="ovPass"],.mctl .mind [data-mov="ovStage"],
+.mctl .mind [data-mov="ovGreen"],.mctl .mind [data-mov="ovLight"],.mctl .mind [data-mov="ovPass"],
 .mctl .mind [data-mov="ovSig"],.mctl .mind [data-mov="ovKupso"],.mctl .mind [data-mov="ovZone"],.mctl .mind [data-mov="ovPivot"]{display:none!important}
 .ctrls label.tog:has(#ov333),.ctrls label.tog:has(#ovLight),.ctrls label.tog:has(#ovPass),.ctrls label.tog:has(#ovGreen),.ctrls label.tog:has(#ovKupso),
 .ctrls label.tog:has(#ovZone),.ctrls label.tog:has(#ovPivot),.ctrls label.tog:has(#lightSel),.ctrls .grp:has(#ovSig){display:none!important}
+/* 지표 줄(시가·더블차트·이평박스·합성월봉…)은 항상 보이게 */
+body .mctl .mind{display:flex!important}
 /* 내 기법 입력 */
 .mctl .mtf .np-add{padding:7px 12px;font-size:13px;font-weight:700;background:#E7F6E9;color:#0B7A3B;border:1px solid #8BD49A;border-radius:8px}
 .mctl .mtf .np-add:hover{background:#D3EFD8}
