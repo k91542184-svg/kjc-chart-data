@@ -1865,6 +1865,7 @@ function buildMaToggles(){
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 function save(){
+  try{if(active&&typeof markOne==="function"){markOne(active);applyBoxMarks();}}catch(e){}
   lsSet("kjc.settings",{tf:tf,maOn:maOn,maStyle:maStyle,active:active,hidden:hidden,extra:extra,levels:levels,order:order});
   lsSet("kjc.memos",memos);
   if(db){ try{ db.doc("app/settings").set({tf:tf,maOn:maOn,maStyle:maStyle,active:active,memos:memos,
@@ -1906,6 +1907,7 @@ function paintChips(){
     :'<span class="hint">표시할 종목이 없습니다. 위 “종목 추가”에 티커를 넣으세요.</span>';
   $("chips").querySelectorAll("[data-tk]").forEach(function(el){
     el.addEventListener("click",function(){if(Date.now()-wSupClick<350)return;selectTicker(el.dataset.tk);});});
+  if(typeof applyBoxMarks==="function")applyBoxMarks();
   /* 종목 칩도 마우스로 끌어서 순서 바꾸기 */
   $("chips").querySelectorAll(".cw").forEach(function(cw){cw.addEventListener("pointerdown",function(e){
     if(e.button>0||e.pointerType!=="mouse"||e.target.closest("[data-rm]"))return;
@@ -2727,7 +2729,34 @@ function paintWatch(){
       wDrag={row:r,host:host,sel:".wrow",key:"wt",x:e.clientX,y:e.clientY,on:false,id:e.pointerId};
       if(onH){e.preventDefault();try{e.target.setPointerCapture(e.pointerId);}catch(_){}}});});
   host.querySelectorAll("[data-wx]").forEach(function(b){b.addEventListener("click",function(){removeTicker(b.dataset.wx);paintWatch();});});
+  applyBoxMarks();
 }
+/* ===== (v1.0.8) 이평박스 상단 위 = 티커 빨강 · 하단 아래 = 티커 파랑 (박스 안이면 표시 없음) =====
+   박스는 차트 「이평박스」와 같은 규칙: 직접 넣은 박스(상단·하단)가 있으면 그것, 없으면 일봉 자동 박스. 비교 값 = 마지막 일봉 종가 */
+var boxMark={},boxMarkBusy=false;
+function boxOf(t,X){var b=levels[t+"|box"];if(b&&b.h!=null&&b.l!=null&&b.h>b.l)return {top:b.h,bot:b.l};var a=KJC.autoBox(X);return a?{top:a.top,bot:a.bot}:null;}
+function markOne(t){var s=store[t];if(!s||!s.rows||s.rows.length<60){delete boxMark[t];return;}
+  try{var X=KJC.build(s.rows),b=boxOf(t,X),c=X.c[X.n-1];
+    if(!b)delete boxMark[t];else boxMark[t]=c>b.top?{m:"up",top:b.top,bot:b.bot,c:c}:(c<b.bot?{m:"dn",top:b.top,bot:b.bot,c:c}:{m:"",top:b.top,bot:b.bot,c:c});}catch(e){delete boxMark[t];}}
+function applyBoxMarks(){
+  function set(el,t){if(!el)return;var m=boxMark[t];el.classList.remove("bxu","bxd");
+    if(m&&m.m){el.classList.add(m.m==="up"?"bxu":"bxd");el.title=t+(m.m==="up"?" · 이평박스 상단 "+fmt(m.top)+" 위 (종가 "+fmt(m.c)+")":" · 이평박스 하단 "+fmt(m.bot)+" 아래 (종가 "+fmt(m.c)+")");}
+    else if(el.title&&/이평박스/.test(el.title))el.title=t;}
+  document.querySelectorAll("#mWatchList .wrow").forEach(function(r){set(r.querySelector(".wn b"),r.dataset.wt);});
+  document.querySelectorAll("#chips [data-tk]").forEach(function(b){set(b,b.dataset.tk);});}
+function refreshBoxMarks(){
+  if(boxMarkBusy)return;boxMarkBusy=true;var ks=allTickers(),k=0;
+  function next(){
+    if(k>=ks.length){boxMarkBusy=false;applyBoxMarks();return;}
+    var t=ks[k++];
+    if(store[t]&&store[t].rows){markOne(t);next();return;}
+    if(!db){next();return;}
+    Promise.resolve(db.doc("series/"+t).get()).then(function(d){return withOlder(unwrap(d));}).then(function(v){adopt(v,false);}).catch(function(){})
+      .then(function(){markOne(t);if(k%8===0)applyBoxMarks();next();});}
+  next();}
+window.__kjcBox=function(){return boxMark;};
+setTimeout(refreshBoxMarks,1500);
+window.addEventListener("kjc-index",function(){setTimeout(refreshBoxMarks,800);});
 /* 관심종목 끌어서 순서 바꾸기 (마우스: 줄 아무 곳 · 휴대폰: ≡ 손잡이) */
 var wDrag=null,wSupClick=0;
 window.addEventListener("pointermove",function(e){
@@ -3042,6 +3071,10 @@ body .mctl .mind{display:flex!important;flex-wrap:wrap;overflow-x:visible}
 #notePanel .np-b{display:flex;gap:6px;align-items:center}
 #notePanel #npSave{background:#0B7A3B;color:#fff;border-color:#0B7A3B;padding:6px 16px;font-weight:700}
 #notePanel .np-hint{margin-top:8px;font-size:11px;color:var(--muted);line-height:1.5}
+/* 이평박스 돌파·이탈 티커 색 */
+.wrow .wn b.bxu,#chips .chip.bxu{color:#E03131!important;font-weight:800}
+.wrow .wn b.bxd,#chips .chip.bxd{color:#1C6FD8!important;font-weight:800}
+#dSide .wrow.d-on .wn b.bxu{color:#FF8787!important}#dSide .wrow.d-on .wn b.bxd{color:#74C0FC!important}
 #dSide .d-ver{font-size:10.5px;color:var(--muted);margin-top:4px}
 </style>
 <style id="deskCss">
