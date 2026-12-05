@@ -632,9 +632,9 @@ body:not([data-lens="custom"]) .mctl .mind{display:none}
       <span class="legend"><b class="b">▲ 매수</b><b class="s">▼ 매도</b></span>
     </div>
     <div class="grp desk"><span class="lbl">기준선</span>
-      <span class="hint" style="color:var(--up)">전고</span>
+      <span class="hint" style="color:#B8860B;font-weight:700">전고</span>
       <input type="number" step="0.01" id="lvH" class="lvin" placeholder="자동">
-      <span class="hint" style="color:var(--down)">전저</span>
+      <span class="hint" style="color:#0B8A8A;font-weight:700">전저</span>
       <input type="number" step="0.01" id="lvL" class="lvin" placeholder="자동">
       <button id="lvAuto" class="ghost" title="자동 계산값으로 되돌립니다">자동</button>
     </div>
@@ -1638,15 +1638,19 @@ function draw(){
   });
   /* 전고·전저 — 끌어서 옮길 수 있는 기준선 */
   if($("ovBox").checked){
-    [[eH,"전고점",cssv("--up"),manH()],[eL,"전저점",cssv("--down"),manL()]].forEach(function(z){
+    /* (v1.0.8) 전고점 = 진한 금색 · 전저점 = 청록 — 캔들(빨강·파랑)·당월 시가·현재가 선과 구분되게, 이름표는 색 상자 */
+    [[eH,"전고점","#B8860B",manH(),-1],[eL,"전저점","#0B8A8A",manL(),1]].forEach(function(z){
       if(z[0]==null)return; var y=Y(z[0]); if(y<padT-2||y>padT+priceH+2)return;
-      ctx.strokeStyle=z[2];ctx.lineWidth=z[3]?1.8:1.2;
-      ctx.setLineDash(z[3]?[]:[6,4]);
+      ctx.strokeStyle=z[2];ctx.lineWidth=z[3]?2.4:2;
+      ctx.setLineDash(z[3]?[]:[10,5]);
       ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();ctx.setLineDash([]);
       ctx.fillStyle=z[2];
-      ctx.fillRect(x1-4,y-3.5,7,7);
-      ctx.font='600 10px "IBM Plex Mono", monospace';
-      ctx.fillText(z[1]+(z[3]?" (수동)":"")+" "+fmt(z[0]),x0+4,y-4);});
+      ctx.fillRect(x1-4,y-4,8,8);
+      ctx.font='700 11px "IBM Plex Sans KR", sans-serif';
+      var lt=z[1]+(z[3]?" (수동)":"")+" "+fmt(z[0]),lw=ctx.measureText(lt).width+10,ly=z[4]<0?y-19:y+3;
+      if(ly<padT)ly=y+3;if(ly+16>padT+priceH)ly=y-19;
+      ctx.globalAlpha=.92;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x0+4,ly,lw,16,4);else ctx.rect(x0+4,ly,lw,16);ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle="#fff";ctx.fillText(lt,x0+9,ly+12);});
   }
   if($("ovPivot").checked&&render.A&&render.A.pairs){
     render.A.pairs.slice(0,2).forEach(function(pr){
