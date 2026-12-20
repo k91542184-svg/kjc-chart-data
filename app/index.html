@@ -1201,18 +1201,43 @@ table.sig,table.cmp{font-size:11.5px}
     if (bars.length < 60) throw new Error('데이터가 너무 짧습니다 (' + bars.length + '일)');
     return { bars: bars, meta: { name: '', currency: 'USD', exch: '', live: false } };
   }
+  // [수정1] 데이터 출처를 차례로 시도 — 천기누설 수집 → 장원 차트 수집 → CNBC(브라우저 직접)
+  var JW = 'https://raw.githubusercontent.com/k91542184-svg/jangwon-chart/main/';
+  function parseCnbc(j) {
+    var pb = (((j || {}).barData || {}).priceBars) || [];
+    var rows = pb.map(function (r) {
+      var d = String(r.tradeTime).slice(0, 8);
+      return [d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8), +r.open, +r.high, +r.low, +r.close, +r.volume || 0];
+    }).filter(function (r) { return r[1] > 0 && r[4] > 0; });
+    return parseRows({ rows: rows });
+  }
+  var SOURCES = [
+    { name: '천기누설 수집', url: function (tk) { return GH + 'data/' + encodeURIComponent(tk) + '.json?t=' + cacheKey(); }, parse: parseRows },
+    { name: '장원 차트 수집', url: function (tk) { return JW + 'data/daily/' + encodeURIComponent(tk) + '.json?t=' + cacheKey(); }, parse: parseRows },
+    { name: 'CNBC 1년', url: function (tk) { return 'https://ts-api.cnbc.com/harmony/app/charts/1Y.json?symbol=' + encodeURIComponent(tk.replace(/-/g, '.')); }, parse: parseCnbc }
+  ];
+  function fetchFrom(tk, i) {
+    if (i >= SOURCES.length) return Promise.reject(new Error('천기누설·장원 차트 수집 목록과 CNBC 어디에도 없는 종목입니다'));
+    var src = SOURCES[i];
+    return fetch(src.url(tk), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) { var p = src.parse(j); p.src = src.name; return p; })
+      .catch(function () { return fetchFrom(tk, i + 1); });
+  }
+  var loadSeq = {};
   function loadTicker(tk) {
+    var my = loadSeq[tk] = (loadSeq[tk] || 0) + 1;
     DATA[tk] = DATA[tk] || {};
     DATA[tk].loading = true; DATA[tk].err = null;
     renderList();
-    return fetch(GH + 'data/' + encodeURIComponent(tk) + '.json?t=' + cacheKey(), { cache: 'no-store' })
-      .then(function (r) { if (r.status === 404) throw new Error('GitHub 시세 수집 목록에 없는 종목입니다 — stagebox/config.json 에 추가하면 다음 수집부터 나옵니다'); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (j) {
-        var p = parseRows(j);
-        DATA[tk] = { bars: p.bars, meta: p.meta, loading: false, err: null, at: new Date() };
+    return fetchFrom(tk, 0)
+      .then(function (p) {
+        if (loadSeq[tk] !== my) return;            // 더 늦게 시작한 요청이 있으면 무시
+        DATA[tk] = { bars: p.bars, meta: p.meta, src: p.src, loading: false, err: null, at: new Date() };
         analyzeTicker(tk);
       })
       .catch(function (e) {
+        if (loadSeq[tk] !== my) return;
         DATA[tk].loading = false;
         DATA[tk].err = e && e.message ? e.message : String(e);
       });
@@ -1327,16 +1352,18 @@ table.sig,table.cmp{font-size:11.5px}
     $('addMsg').textContent = '';
     if (!tk) return;
     if (!validTicker(tk)) { $('addMsg').textContent = '티커 형식이 올바르지 않습니다 (예: LLY, BRK-B)'; return; }
-    if (ST.tickers.indexOf(tk) >= 0) { ST.sel = tk; $('addInp').value = ''; renderAll(); return; }
-    ST.tickers.push(tk); ST.sel = tk; $('addInp').value = '';
-    renderList();
+    $('addInp').value = '';
+    ST.sel = tk;                                   // [수정1] 입력 즉시 선택
+    if (ST.tickers.indexOf(tk) < 0) ST.tickers.push(tk);
+    saveState(); setView('chart'); renderAll();    // [수정1] 차트 영역을 바로 그 종목으로 전환
+    if (DATA[tk] && DATA[tk].R) return;            // 이미 받은 종목은 여기서 끝(즉시 표시)
     loadTicker(tk).then(function () {
       if (DATA[tk] && DATA[tk].err) {
         ST.tickers = ST.tickers.filter(function (x) { return x !== tk; });
         $('addMsg').textContent = tk + ' 불러오기 실패: ' + DATA[tk].err;
         delete DATA[tk];
         if (ST.sel === tk) ST.sel = ST.tickers[0] || '';
-      } else toast(tk + ' 추가했습니다');
+      } else toast(tk + ' 추가했습니다' + (DATA[tk].src && DATA[tk].src !== '천기누설 수집' ? ' (' + DATA[tk].src + ' 데이터)' : ''));
       saveState(); renderAll();
     });
   }
