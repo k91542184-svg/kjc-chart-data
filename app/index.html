@@ -1175,7 +1175,7 @@ table.sig,table.cmp{font-size:11.5px}
     if (!ST.savedAt) return;
     fetch(SYNC_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tickers: ST.tickers, settings: ST.settings, show: ST.show, savedAt: ST.savedAt, from: SYNC_FROM }) })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.newer) applyRemote(j.newer, false); })
+      .then(function (j) { if (j && j.ok) { try { localStorage.setItem(syncOnceKey, '1'); } catch (e) { } } if (j && j.newer) applyRemote(j.newer, false); })
       .catch(function () { });
   }
   function pullSync(noLoad) {
