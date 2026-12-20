@@ -1147,18 +1147,87 @@ table.sig,table.cmp{font-size:11.5px}
       if (s && Array.isArray(s.tickers)) ST.tickers = s.tickers.filter(validTicker);
       if (s && s.settings && typeof s.settings === 'object') ST.settings = s.settings;
       if (s && s.show && typeof s.show === 'object') ST.show = s.show;
+      if (s && typeof s.savedAt === 'string') ST.savedAt = s.savedAt;
       if (s && typeof s.sel === 'string') ST.sel = s.sel;
       if (ST.tickers.indexOf(ST.sel) < 0) ST.sel = ST.tickers[0] || '';
     });
   }
-  function saveState() {
+  // keep = true: 다른 기기에서 받은 내용을 저장할 때 (저장 시각을 바꾸지 않고, 중계 서버로 다시 보내지 않음)
+  var syncDirty = false;
+  function saveState(keep) {
+    if (keep !== true) { ST.savedAt = new Date().toISOString(); syncDirty = true; }
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
-      var body = JSON.stringify({ tickers: ST.tickers, settings: ST.settings, show: ST.show, sel: ST.sel, savedAt: new Date().toISOString() });
+      var body = JSON.stringify({ tickers: ST.tickers, settings: ST.settings, show: ST.show, sel: ST.sel, savedAt: ST.savedAt || '' });
       try { localStorage.setItem('jwBoxChartState', body); } catch (e) { }
+      if (syncDirty) { syncDirty = false; pushSync(); }
       if (!serverOk) return;
       fetch('/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body }).catch(function () { });
     }, 300);
+  }
+
+  // ------------------------------------------------------------ PC·휴대폰 연동 (v1.4.3)
+  //   관심 종목(추가·삭제·순서)·매매 방식·지표 설정·표시 설정을 중계 서버(장원 차트 중계 서버 /cg/state)에 보관하고,
+  //   앱을 열 때·화면으로 돌아올 때·1분마다 서버 내용을 확인해 더 나중에 바꾼 쪽 기준으로 맞춘다. 선택 종목(지금 보는 종목)은 기기별.
+  var SYNC_URL = 'https://jangwon-chart-relay.k91542184.workers.dev/cg/state', SYNC_FROM = '휴대폰';
+  var syncOnceKey = 'jwBoxChartSyncOnce';
+  function pushSync() {
+    if (!ST.savedAt) return;
+    fetch(SYNC_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tickers: ST.tickers, settings: ST.settings, show: ST.show, savedAt: ST.savedAt, from: SYNC_FROM }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.newer) applyRemote(j.newer, false); })
+      .catch(function () { });
+  }
+  function pullSync(noLoad) {
+    var t = new Promise(function (res) { setTimeout(function () { res(null); }, 5000); });
+    var f = fetch(SYNC_URL + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    return Promise.race([f, t]).then(function (s) {
+      var once = false; try { once = !!localStorage.getItem(syncOnceKey); } catch (e) { }
+      var has = s && Array.isArray(s.tickers) && typeof s.savedAt === 'string' && s.savedAt;
+      if (!s) return false;                          // 서버 응답 없음 — 이 기기 내용 그대로 사용
+      if (!once) {
+        // 이 기기의 첫 연동: 서버 목록 + 이 기기에만 있는 종목을 합쳐 어느 쪽 종목도 잃지 않게 함, 설정은 더 나중에 바꾼 쪽
+        if (!has) {                                  // 서버가 비어 있음: 이 기기에 저장된 목록이 있으면 그것으로 시작
+          if (!ST.savedAt) return false;             //   (기본 목록뿐인 새 기기는 서버를 채우지 않음)
+          try { localStorage.setItem(syncOnceKey, '1'); } catch (e) { }
+          pushSync(); return false;
+        }
+        try { localStorage.setItem(syncOnceKey, '1'); } catch (e) { }
+        if (!ST.savedAt) { applyRemote(s, noLoad, true); return true; }   // 저장한 적 없는 새 기기: 서버 목록 그대로
+        var merged = s.tickers.filter(validTicker);
+        ST.tickers.forEach(function (x) { if (merged.indexOf(x) < 0) merged.push(x); });
+        var remoteNewer = s.savedAt >= (ST.savedAt || '');
+        applyRemote({ tickers: merged, settings: remoteNewer ? s.settings : ST.settings, show: remoteNewer ? s.show : ST.show, savedAt: s.savedAt }, noLoad, true);
+        saveState();                                 // 합친 결과를 새 시각으로 서버에 저장
+        return true;
+      }
+      if (!has) { if (ST.savedAt) pushSync(); return false; }
+      if (s.savedAt > (ST.savedAt || '')) { applyRemote(s, noLoad); return true; }
+      if (s.savedAt < (ST.savedAt || '')) pushSync();  // 이 기기가 더 최신 (꺼져 있는 동안 바꾼 경우)
+      return false;
+    });
+  }
+  function applyRemote(s, noLoad, quiet) {
+    var before = JSON.stringify([ST.tickers, ST.settings, ST.show]);
+    var oldSet = JSON.stringify(ST.settings);
+    ST.tickers = (s.tickers || []).filter(validTicker);
+    if (s.settings && typeof s.settings === 'object') ST.settings = s.settings;
+    if (s.show && typeof s.show === 'object') ST.show = s.show;
+    ST.savedAt = s.savedAt;
+    if (ST.tickers.indexOf(ST.sel) < 0) ST.sel = ST.tickers[0] || '';
+    saveState(true);
+    if (before === JSON.stringify([ST.tickers, ST.settings, ST.show])) return;
+    if (noLoad) return;                              // 앱을 여는 중: 이어서 전체 시세를 받음
+    if (JSON.stringify(ST.settings) !== oldSet) ST.tickers.forEach(analyzeTicker);
+    renderAll();
+    ST.tickers.forEach(function (x) {
+      if (!DATA[x] || (!DATA[x].bars && !DATA[x].loading)) loadTicker(x).then(function () { renderList(); if (ST.sel === x) renderMain(); });
+    });
+    if (!quiet) toast('다른 기기에서 바꾼 관심 종목·설정을 반영했습니다');
+  }
+  function startSyncPoll() {
+    setInterval(function () { if (!document.hidden) pullSync(); }, 60000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) pullSync(); });
   }
 
   // ------------------------------------------------------------ 시세
@@ -1211,10 +1280,13 @@ table.sig,table.cmp{font-size:11.5px}
     }).filter(function (r) { return r[1] > 0 && r[4] > 0; });
     return parseRows({ rows: rows });
   }
+  // PC 프로그램의 지수 티커(Yahoo 표기)를 휴대폰에서도 열 수 있게 출처별 표기로 바꿈
+  var IDX_JW = { '^GSPC': 'SPX', '^DJI': 'DJI', '^IXIC': 'IXIC', '^TNX': 'TNX', '^VIX': 'VIX' };
+  var IDX_CNBC = { '^GSPC': '.SPX', '^DJI': '.DJI', '^IXIC': '.IXIC', '^TNX': 'US10Y', '^VIX': '.VIX' };
   var SOURCES = [
     { name: '천기누설 수집', url: function (tk) { return GH + 'data/' + encodeURIComponent(tk) + '.json?t=' + cacheKey(); }, parse: parseRows },
-    { name: '장원 차트 수집', url: function (tk) { return JW + 'data/daily/' + encodeURIComponent(tk) + '.json?t=' + cacheKey(); }, parse: parseRows },
-    { name: 'CNBC 1년', url: function (tk) { return 'https://ts-api.cnbc.com/harmony/app/charts/1Y.json?symbol=' + encodeURIComponent(tk.replace(/-/g, '.')); }, parse: parseCnbc }
+    { name: '장원 차트 수집', url: function (tk) { return JW + 'data/daily/' + encodeURIComponent(IDX_JW[tk] || tk) + '.json?t=' + cacheKey(); }, parse: parseRows },
+    { name: 'CNBC 1년', url: function (tk) { return 'https://ts-api.cnbc.com/harmony/app/charts/1Y.json?symbol=' + encodeURIComponent(IDX_CNBC[tk] || tk.replace(/-USD$/, '.CM=').replace(/-/g, '.')); }, parse: parseCnbc }
   ];
   function fetchFrom(tk, i) {
     if (i >= SOURCES.length) return Promise.reject(new Error('천기누설·장원 차트 수집 목록과 CNBC 어디에도 없는 종목입니다'));
@@ -2041,7 +2113,7 @@ table.sig,table.cmp{font-size:11.5px}
       var it = e.target.closest ? e.target.closest('.wi') : null;
       if (it) { ST.sel = it.getAttribute('data-tk'); saveState(); setView('chart'); renderAll(); }
     });
-    $('refreshBtn').onclick = function () { loadAll(); };
+    $('refreshBtn').onclick = function () { pullSync(true).then(function () { renderAll(); return loadAll(); }); };
     $('setBtn').onclick = openSettings;
     Array.prototype.forEach.call(document.querySelectorAll('#modeBar .mbtn'), function (el) { el.onclick = function () { setMethod(el.getAttribute('data-m')); }; });
     $('rulesBtn').onclick = openRules;
@@ -2050,10 +2122,10 @@ table.sig,table.cmp{font-size:11.5px}
     $('setClose').onclick = function () { $('setModal').classList.remove('show'); };
     $('rulesClose').onclick = function () { $('rulesModal').classList.remove('show'); };
     Array.prototype.forEach.call(document.querySelectorAll('.modal'), function (m) { m.addEventListener('click', function (e) { if (e.target === m) m.classList.remove('show'); }); });
-    loadState().then(function () {
+    loadState().then(function () { return pullSync(true); }).then(function () {
       renderAll();
       return loadAll();
-    });
+    }).then(startSyncPoll);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   window.__app = { ST: ST, DATA: DATA };
