@@ -15,10 +15,14 @@
     if (cache[path]) return cache[path];
     var p;
     if (native && native.fetchJSON && /^https?:/.test(BASE)) p = native.fetchJSON(bust(BASE + path));
-    else p = fetch(bust(BASE + path), {cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
+    else p = web(bust(BASE + path));
     cache[path] = p.catch(function(e){ delete cache[path]; throw e; });
     return cache[path];
   }
+  /* 응답이 없으면 20초 뒤 끊는다 */
+  function web(u){ var ac=new AbortController(), id=setTimeout(function(){ ac.abort(); },20000);
+    return fetch(u,{cache:"no-store",signal:ac.signal}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(j){ clearTimeout(id); return j; },function(e){ clearTimeout(id); throw e; }); }
   function lsGet(k){ try{ var v=localStorage.getItem("kjc.db."+k); return v?JSON.parse(v):null; }catch(e){ return null; } }
   function lsSet(k,v){ try{ localStorage.setItem("kjc.db."+k, JSON.stringify(v)); }catch(e){} }
 
@@ -63,7 +67,20 @@
     return getJSON((intra?"data30/":"data/")+t+".json").then(function(v){
       v.source = (v.source||"") + " · GitHub 자동 수집";
       return v;
-    }).catch(function(){ return yahoo(t, intra); });
+    }).catch(function(){ return yahoo(t, intra); }).then(function(v){ return v || (intra ? null : other(t)); });
+  }
+  /* 수집 목록에 없는 종목 (휴대폰·웹): 장원 차트 수집분 → CNBC 최근 1년 일봉 */
+  function other(t){
+    return web("https://raw.githubusercontent.com/k91542184-svg/jangwon-chart/main/data/daily/"+encodeURIComponent(t)+".json?_="+Math.floor(Date.now()/600000)).then(function(j){
+      if(!j || !j.rows || j.rows.length<30) throw new Error("none");
+      return {ticker:t, rows:j.rows, source:"Yahoo Finance · 장원 차트 수집분"};
+    }).catch(function(){
+      if(!window.__kjcCnbcDaily) return null;
+      return window.__kjcCnbcDaily(t).then(function(r){
+        r = r.filter(function(x){ return x.t <= window.__kjcRt().lastClosedDay(); });
+        return r.length<30 ? null : {ticker:t, rows:r.map(function(x){ return [x.t,x.o,x.h,x.l,x.c,x.v]; }), source:"CNBC 최근 1년 일봉 (240일선은 최근 구간만)"};
+      }).catch(function(){ return null; });
+    });
   }
   function doc(path){
     return {
@@ -81,7 +98,8 @@
   var db = {
     doc: doc,
     collection: function(){ return { get: function(){ return Promise.resolve([]); } }; },
-    refresh: function(){ cache = {}; idx = null; idx30 = null; }
+    refresh: function(){ cache = {}; idx = null; idx30 = null; },
+    peek: function(){ var u=BASE+"data/index.json?_="+Date.now(); return ((native&&native.fetchJSON&&/^https?:/.test(BASE))?native.fetchJSON(u):web(u)).then(function(j){ return j&&j.updated; }); }
   };
   window.kjcDb = db;
   window.claude = { use: function(name){ return Promise.resolve(name==="db" ? db : null); } };
@@ -92,7 +110,7 @@
 <title>KJC US Stock Chart</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{
   --bg:#F4F2F4; --surface:#FFFFFF; --surface-2:#EDE9EE; --panel:#FBFAFB;
@@ -272,7 +290,7 @@ select{font-family:inherit;font-size:12.5px;color:var(--ink);background:var(--pa
   .brand h1{font-size:20px}
   .brand p{font-size:11.5px}
   .srcnote{text-align:left;font-size:10px;line-height:1.6}
-  .desk{display:none!important}
+  .desk:not(body){display:none!important}
   .mobonly{display:block}
   #drop{display:none}
   .databar{padding:9px 10px;gap:8px;margin:10px 0 8px}
@@ -690,7 +708,7 @@ body:not([data-lens="custom"]) .mctl .mind{display:none}
   <h2 class="sec">관심종목</h2>
   <div class="madd"><input type="text" id="mAddTk" placeholder="티커 추가 (예: ORCL)" autocomplete="off" style="text-transform:uppercase"><button id="mAddBtn" class="primary">추가</button></div>
   <div id="mWatchList"></div>
-  <p class="hint"><b>≡</b>를 끌면(마우스는 줄 아무 곳이나 끌어도 됨) 순서가 바뀌고, 차트 위 종목 칩도 같은 순서로 바뀝니다. 종목을 누르면 현재가 화면으로 갑니다. 새로 추가한 티커는 자동으로 수집 목록에 전달되어, 평일 13:40경(늦으면 다음 날 11:40경) 데이터가 들어오면서 활성화됩니다.</p>
+  <p class="hint"><b>≡</b>를 끌면(마우스는 줄 아무 곳이나 끌어도 됨) 순서가 바뀌고, 차트 위 종목 칩도 같은 순서로 바뀝니다. 종목을 누르면 현재가 화면으로 갑니다. 서버 수집 목록에 없는 티커는 장원 차트 수집분이나 CNBC(최근 1년 일봉)에서 바로 받습니다. 30분봉은 최근 며칠만 보일 수 있습니다.</p>
 </section>
 <section id="mHold" class="mpage" data-pg="m:hold">
   <h2 class="sec">보유종목</h2>
@@ -1065,15 +1083,28 @@ D["TS3"]=function(X,i){var a=X.m[20];if(!hiCtx(X,i)||!(X.c[i-1]>=a[i-1]&&X.c[i]<
 function fmt(x){return x==null||!isFinite(x)?"—":(Math.abs(x)>=1000?x.toFixed(0):x.toFixed(2));}
 
 /* 감지 실행: 같은 패턴은 cool봉 안에서 한 번만 */
+/* 끝난 봉까지의 결과를 보관해 두고, 그 앞부분 값이 하나도 바뀌지 않았을 때만 이어서 계산한다 */
+var INC={},INC_K=[];
+function incGet(kind,X,from){
+  var key=[kind,from,X.monthly?1:0,X.P.join(","),X.bars[0].t,X.c[0],X.v[0]].join("|"),C=INC[key],n=X.n,ok=!!C&&C.upto<=n-1;
+  if(ok)for(var i=0;i<C.upto;i++)if(X.c[i]!==C.c[i]||X.h[i]!==C.h[i]||X.l[i]!==C.l[i]||X.o[i]!==C.o[i]||X.v[i]!==C.v[i]||X.bars[i].t!==C.t[i]){ok=false;break;}
+  if(!ok){C=INC[key]={upto:0,ev:[],st:{}};INC_K=INC_K.filter(function(k){return k!==key;});INC_K.push(key);if(INC_K.length>10)delete INC[INC_K.shift()];}
+  return C;}
+function incSet(C,X){var m=X.n-1;C.upto=m;C.o=X.o.slice(0,m);C.h=X.h.slice(0,m);C.l=X.l.slice(0,m);C.c=X.c.slice(0,m);C.v=X.v.slice(0,m);C.t=X.bars.slice(0,m).map(function(b){return b.t;});}
+function cloneSt(s){var o={};Object.keys(s).forEach(function(k){o[k]=Object.assign({},s[k]);});return o;}
 function detect(X,opts){
   opts=opts||{};var ev=[],last={},cool=opts.cool||10,COOL={"E2":8,"E3":10,"S2-4":20,"S3-1":15,"S3-2":15,"S5-9":20,"B26":15,"B21":15,"B30":20,"B29":15,"B18":15,"TS1":15,"TS2":15,"B08":15,"B11":15,"T5":20,"T6":15,"RV1":15,"T7":15,"RV2":10,"T8":10},from=Math.max(opts.from||0,30);
   var ids=CAT.filter(function(x){return x.st!=="na"&&D[x.id]&&(x.tf==="all"||(X.monthly?x.tf==="M":x.tf!=="M"));});
-  for(var i=from;i<X.n;i++){
+  function run(lo,hi,ev,last){for(var i=lo;i<hi;i++){
     for(var k=0;k<ids.length;k++){var c=ids[k],r;
       try{r=D[c.id](X,i);}catch(e){r=false;}
       if(!r)continue;if(last[c.id]!=null&&i-last[c.id]<(COOL[c.id]||cool))continue;last[c.id]=i;
       ev.push({i:i,t:X.bars[i].t,id:c.id,g:c.g,name:c.name,note:typeof r==="string"?r:"",side:(c.g==="buy"||c.g==="ten")?"buy":"sell"});}
-  }
+  }}
+  if(X.n<2||opts.cool){run(from,X.n,ev,last);return ev;}
+  var C=incGet("d",X,from);if(!C.st.last)C.st.last={};
+  run(Math.max(from,C.upto),X.n-1,C.ev,C.st.last);incSet(C,X);
+  ev=C.ev.slice();run(Math.max(from,X.n-1),X.n,ev,Object.assign({},C.st.last));
   return ev;
 }
 
@@ -1133,6 +1164,7 @@ function stage(X,W,box){
   if(!box){S.state="none";S.text="20봉 이상 이어진 박스가 보이지 않습니다 — 상단·하단을 직접 넣으세요";return S;}
   /* 박스 뒤 첫 돌파·이탈 봉 */
   var bi=-1,bd=-1;for(var k=Math.max(box.to+1,box.from+1);k<=i;k++){if(bi<0&&X.c[k]>box.top)bi=k;if(bd<0&&X.c[k]<box.bot)bd=k;}
+  if(box.auto===false){for(k=i;k>=0&&X.c[k]>box.top;k--)bi=k;for(k=i;k>=0&&X.c[k]<box.bot;k--)bd=k;}
   S.breakIdx=bi;S.failIdx=bd;
   var bv=bi>=0&&X.vav[bi]?X.v[bi]/X.vav[bi]:null;S.breakVol=bv;
   function volTxt(v){return v==null?"거래량 정보 없음":(v>=2?"돌파일 거래량 "+v.toFixed(1)+"배 · 2배 기준 충족(신뢰↑)":"돌파일 거래량 "+v.toFixed(1)+"배 · 2배 미달 — 재이탈 대비");}
@@ -1155,6 +1187,12 @@ function stage(X,W,box){
    모든 판정은 그 봉까지의 데이터만 사용(피벗은 확정 봉수 뒤에만 인정) */
 var K9_NAMES=["20선 상방/하방","60선 쌍바닥/쌍봉","60선 상방/하방","인서트 패턴","5·20·60선 5파동","중방 패턴","롱텀 쌍바닥/쌍봉","갈매기 패턴","(9번 기법 · 미확정)"];
 function k9(X){
+  if(X.n<2)return k9core(X,60,X.n,{});
+  var C=incGet('k',X,60);C.ev=C.ev.concat(k9core(X,Math.max(60,C.upto),X.n-1,C.st));incSet(C,X);
+  return C.ev.concat(k9core(X,Math.max(60,X.n-1),X.n,cloneSt(C.st)));
+}
+function k9core(X,lo0,hi0,ST){
+  function S(id){return ST[id]||(ST[id]={});}
   var n=X.n,P=X.P,c=X.c,m=X.m,ev=[];
   var A5=m[P[0]],A20=m[P[1]],A60=m[P[2]],A120=P.length>4?m[P[3]]:null,A240=m[P[P.length-1]];
   var nm={a5:P[0],a20:P[1],a60:P[2],a240:P[P.length-1]};
@@ -1166,8 +1204,8 @@ function k9(X){
   function maxC(s,e){return maxOf(c,s,e);} function minC(s,e){return minOf(c,s,e);}
   /* ①③ 상방(N)/하방(역N): 교차 → 눌림(반등)에서 기준선 지지(저항) → 종가 전고점 돌파(전저점 이탈) */
   function nPat(L,B,key,lab,w){
-    var q=pv(L,key,w),fired={};
-    for(var i=60;i<n;i++){if(!ok(L,i)||!ok(B,i))continue;
+    var q=pv(L,key,w),fired=S('n'+key);
+    for(var i=lo0;i<hi0;i++){if(!ok(L,i)||!ok(B,i))continue;
       [1,-1].forEach(function(d){
         var g=lastCross(L,B,i,d,250);if(g<0||!stays(L,B,g,i,d))return;
         var piv=confirmed(d>0?q.lo:q.hi,i,q.w,null).filter(function(k){return k>g;});if(!piv.length)return;
@@ -1180,8 +1218,8 @@ function k9(X){
   }
   nPat(A20,A60,"20","20",5);nPat(A60,A240,"60","60",8);
   /* ② 60선 쌍바닥/쌍봉 — 쌍봉 완성 [원문·장원]: 60선 M자 뒤 20선이 전저점 이탈 / 쌍바닥은 거울쌍: 60선 W자(B2>B1) 뒤 20선이 전고점 돌파 */
-  (function(){var q6=pv(A60,"60",8),q2=pv(A20,"20",5),doneB={},doneS={};
-    for(var i=60;i<n;i++){if(!ok(A20,i))continue;
+  (function(){var q6=pv(A60,"60",8),q2=pv(A20,"20",5),doneB=S('dB'),doneS=S('dS');
+    for(var i=lo0;i<hi0;i++){if(!ok(A20,i))continue;
       var Lw=confirmed(q6.lo,i,q6.w,160);
       if(Lw.length>=2){var b1=Lw[Lw.length-2],b2=Lw[Lw.length-1];
         if(b2===i-q6.w&&A60[b2]>A60[b1]&&!doneB["w"+b2]){doneB["w"+b2]=1;add(i,2,"buy","A","60선 쌍바닥(W) 형성","두 번째 바닥 "+X.bars[b2].t+"이 첫 바닥보다 높음");}
@@ -1196,14 +1234,14 @@ function k9(X){
           if(A20[i]<lv&&A20[i-1]>=lv){doneS[t2]=1;add(i,2,"sell","C","60선 쌍봉 완성","MA"+nm.a20+"이 전저점 "+fmt(lv)+" 이탈");}}}
     }})();
   /* ④ 인서트/역인서트: 20·60 교차 순간 두 선 사이에 120 또는 240선 */
-  for(var i=60;i<n;i++){
+  for(var i=lo0;i<hi0;i++){
     var mids=[A120,A240].filter(function(a){return a&&a[i]!=null;});
     if(gc(A20,A60,i)&&mids.some(function(a){return A60[i]<a[i]&&a[i]<A20[i];}))add(i,4,"buy","B","인서트 패턴","MA"+nm.a20+" 골든크로스 · 사이에 장기선");
     if(dc(A20,A60,i)&&mids.some(function(a){return A20[i]<a[i]&&a[i]<A60[i];}))add(i,4,"sell","B","역인서트 패턴","MA"+nm.a20+" 데드크로스 · 사이에 장기선");
   }
   /* ⑤ 5파동 (5선/20선/60선, 기준선 20/60/240): 기준선 위에서만 셈, 이탈 시 무효 */
-  function wave(L,B,key,w,lab){var q=pv(L,key,w),seen={};
-    for(var i=60;i<n;i++){if(!ok(L,i)||!ok(B,i))continue;
+  function wave(L,B,key,w,lab){var q=pv(L,key,w),seen=S('w'+key);
+    for(var i=lo0;i<hi0;i++){if(!ok(L,i)||!ok(B,i))continue;
       [1,-1].forEach(function(d){var g=lastCross(L,B,i,d,400);if(g<0||!stays(L,B,g,i,d))return;
         var pk=confirmed(d>0?q.hi:q.lo,i,q.w,null).filter(function(k){return k>g;});
         var seq=[];pk.forEach(function(k){if(!seq.length||(d>0?L[k]>L[seq[seq.length-1]]:L[k]<L[seq[seq.length-1]]))seq.push(k);});
@@ -1217,8 +1255,8 @@ function k9(X){
   }
   wave(A5,A20,"5",3,String(nm.a5));wave(A20,A60,"20",5,String(nm.a20));wave(A60,A240,"60",8,String(nm.a60));
   /* ⑥ 중방 [원문]: 60선이 240선 하향 이탈 → 반드시 반등 → (a) 240 재돌파=상승 전환 / (b) 240 저항=재하락. 거울쌍(상향 돌파 후 되돌림)도 함께 */
-  (function(){var q=pv(A60,"60",8),done={};
-    for(var i=60;i<n;i++){if(!ok(A60,i)||!ok(A240,i))continue;
+  (function(){var q=pv(A60,"60",8),done=S("jb");
+    for(var i=lo0;i<hi0;i++){if(!ok(A60,i)||!ok(A240,i))continue;
       var g=lastCross(A60,A240,i,-1,250);
       if(g>=0){var lo=confirmed(q.lo,i,q.w,null).filter(function(k){return k>g;});
         if(lo.length&&gc(A60,A240,i)&&!done["a"+g]){done["a"+g]=1;add(i,6,"buy","B","중방 · 240선 재돌파","MA"+nm.a60+" 반등 후 MA"+nm.a240+" 상향 돌파 = 상승 전환");}
@@ -1231,8 +1269,8 @@ function k9(X){
         if(l2.length&&i===l2[0]+q.w&&A60[l2[0]]>A240[l2[0]]&&!done["d"+u]){done["d"+u]=1;add(i,6,"buy","A","중방(되돌림) · 240선 지지","거울쌍 해석: 되돌림이 MA"+nm.a240+" 위에서 재상승");}}
     }})();
   /* ⑦ 롱텀 쌍봉 [원문]: Dead → Gold → 전고점 돌파 실패 → Dead(경고) → 전저점 이탈(강력 하방). 쌍바닥은 거울쌍 */
-  (function(){var done={};
-    for(var i=60;i<n;i++){if(!ok(A20,i)||!ok(A60,i))continue;
+  (function(){var done=S('lt');
+    for(var i=lo0;i<hi0;i++){if(!ok(A20,i)||!ok(A60,i))continue;
       [1,-1].forEach(function(d){
         /* d=-1 쌍봉: 최근 교차 순서 Dead(d1)→Gold(g)→Dead(d2) */
         var x2=lastCross(A20,A60,i,d>0?1:-1,200);if(x2<0)return;
@@ -1249,8 +1287,8 @@ function k9(X){
           add(i,7,d>0?"buy":"sell","C",d>0?"롱텀 쌍바닥 완성":"롱텀 쌍봉 완성",(d>0?"전고점 ":"전저점 ")+fmt(lvl)+(d>0?" 돌파 = 강력 상방":" 이탈 = 강력 하방"));}
       });}})();
   /* ⑧ 갈매기 [원문]: 쌍봉처럼 꺾이다 저점이 높아지며 재상승(기준선이 받침). 역갈매기는 거울쌍 */
-  function gull(L,B,key,w,lab){var q=pv(L,key,w),done={};
-    for(var i=60;i<n;i++){if(!ok(L,i)||!ok(B,i))continue;
+  function gull(L,B,key,w,lab){var q=pv(L,key,w),done=S('g'+key);
+    for(var i=lo0;i<hi0;i++){if(!ok(L,i)||!ok(B,i))continue;
       var H=confirmed(q.hi,i,q.w,200),Lo=confirmed(q.lo,i,q.w,200);
       if(H.length>=2&&Lo.length>=2){var l2=Lo[Lo.length-1],l1=Lo[Lo.length-2],h2=H[H.length-1],h1=H[H.length-2];
         if(i===l2+q.w&&h1<l1&&l1<h2&&h2<l2&&L[l2]>L[l1]&&L[l2]>=B[l2]*0.99&&!done["b"+l2]){done["b"+l2]=1;add(i,8,"buy","A",lab+"선 갈매기","두 번 꺾였지만 저점이 높아짐 · MA"+(lab===String(nm.a20)?nm.a60:nm.a240)+" 받침");}}
@@ -1259,8 +1297,8 @@ function k9(X){
     }}
   gull(A20,A60,"20",5,String(nm.a20));gull(A60,A240,"60",8,String(nm.a60));
   /* 새끼 갈매기형(33혁명 26번): 5일선이 쌍봉처럼 꺾이다 재상승 — 보완 조건 「5상방 · 20선과 60선 위」 (하락은 거울쌍) */
-  (function(){var q=pv(A5,"5",3),done={};
-    for(var i=60;i<n;i++){if(!ok(A5,i)||!ok(A20,i)||!ok(A60,i))continue;
+  (function(){var q=pv(A5,"5",3),done=S("bg");
+    for(var i=lo0;i<hi0;i++){if(!ok(A5,i)||!ok(A20,i)||!ok(A60,i))continue;
       var H=confirmed(q.hi,i,q.w,60),Lo=confirmed(q.lo,i,q.w,60);if(H.length<2||Lo.length<2)continue;
       var l2=Lo[Lo.length-1],l1=Lo[Lo.length-2],h2=H[H.length-1],h1=H[H.length-2];
       if(i===l2+q.w&&h1<l1&&l1<h2&&h2<l2&&A5[l2]>A5[l1]&&c[i]>A20[i]&&c[i]>A60[i]&&A5[i]>A5[i-1]&&!done["b"+l2]){done["b"+l2]=1;add(i,8,"buy","A","새끼 갈매기(5선)","5선 저점 높아짐 · 5상방 · 20·60선 위");}
@@ -1850,7 +1888,7 @@ function recompute(){
   $("freshLine").innerHTML += (bars.length?" · <b>마지막 봉</b> "+String(bars[bars.length-1].t):"");
   paintFresh();
   $("memoTicker").textContent=active?"· "+active:"";
-  $("memo").value=memos[active]||"";
+  if(document.activeElement!==$("memo")||$("memo").dataset.tk!==active)$("memo").value=memos[active]||"";$("memo").dataset.tk=active||"";
 }
 function buildMaToggles(){
   var host=$("maToggles"); if(host.dataset.tf===tf)return; host.dataset.tf=tf;
@@ -1956,13 +1994,14 @@ function loadFromDb(tk){
   return Promise.all(jobs).then(function(r){return r.some(Boolean);});
 }
 function selectTicker(tk){
-  active=tk; view={n:view.n,end:-1}; paintChips();
+  active=tk; view={n:view.n,end:-1}; paintChips(); hover=null; rt.triedFast=0; paintRt();
   var s=store[tk];
+  if(s&&s.srvRows)gapLoad(tk).then(function(c){if(c&&active===tk){rtRecompute();afterRows();}});
   if(s&&(isIntraday()?s.rows30:s.rows)){recompute();save();return;}
   if(s&&!isIntraday()){recompute();save();return;}
   setStatus(tk+" 불러오는 중…",false);
   loadFromDb(tk).then(function(ok){
-    paintChips();
+    paintChips();if(active!==tk)return;gapLoad(tk).then(function(c){if(c&&active===tk){rtRecompute();afterRows();}});
     if(ok){recompute();save();
       var cur=store[tk],cnt=(isIntraday()?(cur.rows30||[]):(cur.rows||[])).length;
       setStatus(tk+" · "+TF_NAME[tf]+" "+cnt+"행",false);}
@@ -2629,7 +2668,7 @@ function paintMTop(){
   document.querySelectorAll("[data-mtf]").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.mtf===tf));});
   var host=$("mTop");if(!host)return;var rows=curDaily(),K=render.K;
   if(!active||!rows){host.innerHTML='<div class="mt-head"><div class="mt-name">'+esc(active||"종목 없음")+'</div></div><p class="hint">'+(active?"데이터를 받지 못했습니다 — 티커 철자와 인터넷 연결을 확인하세요. (GitHub 수집 목록에 없는 종목은 Yahoo Finance에서 직접 받습니다)":"종목을 추가하세요.")+'</p>';return;}
-  var n=rows.length,L=rows[n-1],P=n>1?rows[n-2]:null,d=P?L.c-P.c:0,pc=P?d/P.c*100:0,cls=d>0?"up":(d<0?"dn":"");
+  var n=rows.length,L=rows[n-1],P=n>1?rows[n-2]:null,rq=rt.q[active],d=rq&&rq.chg!=null&&rq.date===L.t&&Math.abs(rq.c-L.c)<0.011?rq.chg:(P?L.c-P.c:0),pc=L.c-d>0?d/(L.c-d)*100:0,cls=d>0?"up":(d<0?"dn":"");
   var V=verdictLabel(K),tr=K&&K.tr,S=K&&K.S;
   var trendIcon=tr?(tr.engine.stage===0&&tr.over240?"▲":(tr.engine.stage===-1||tr.engine.stage===3?"⚠":"◆")):"·";
   var vx=K&&K.Xd&&K.Xd.vav[K.Xd.n-1]?L.v/K.Xd.vav[K.Xd.n-1]:null;
@@ -2648,7 +2687,7 @@ function paintMTop(){
   var tShort=!tr?"분석 대기":((tr.over240?"240선 위":"240선 아래")+" · "+(en===0?"20선 상승":en===2?"바디 경계":en===3?"신호등 꺾임":"20선 하락"));
   var fShort=vx==null?"정보 없음":(vx.toFixed(1)+"배 · "+(vx>=1.5?(d>=0?"매수 우위":"매도 우위"):"보통"));
   host.innerHTML='<div class="mt-bar">'+
-    '<div class="mt-id"><span class="mt-name">'+esc(active)+'</span><span class="mt-sub">'+esc(String(L.t).slice(5).replace("-","/"))+' 종가</span></div>'+
+    '<div class="mt-id"><span class="mt-name">'+esc(active)+'</span><span class="mt-sub">'+esc(String(L.t).slice(5).replace("-","/"))+(L.live&&nyOf(Date.now()).d===L.t&&nyOf(Date.now()).min<closeMin(L.t)?' 장중':' 종가')+'</span></div>'+
     '<div class="mt-px"><span class="px '+cls+'">'+fmt(L.c)+'</span><span class="chg '+cls+'">'+(d>0?"▲":d<0?"▼":"")+fmt(Math.abs(d))+' '+(pc>=0?"+":"")+pc.toFixed(2)+'%</span></div>'+
     '<div class="mt-vol">거래량 <b>'+(L.v!=null?volFmt(L.v):"—")+'</b></div>'+
     '<div class="mt-tags">'+
@@ -2666,9 +2705,7 @@ function paintMTop(){
   $("mStratBox").innerHTML='<div class="mt-strat'+(stratFold?' open':'')+'" id="mStrat"><div class="st-h"><b>오늘전략</b><span class="hint">눌러서 전체 문장</span></div><ul>'+
     pick.map(function(x){return '<li title="'+esc(x.t)+'"><span class="st-k '+x.c+'">'+x.k+'</span><span class="st-t">'+esc(x.t)+'</span></li>';}).join("")+'</ul></div>';
   $("mCoreBox").innerHTML=coreHtml(K);
-  $("mRefresh").addEventListener("click",function(){var s=store[active];if(s&&s.fromDb){delete s.rows;delete s.updated;}setStatus("다시 불러오는 중…",false);
-    var p=db?Promise.resolve(db.doc("app/index").get()).then(function(d){var ix=unwrap(d);if(ix){dbMeta=ix.meta||dbMeta;dbLatest=ix.latest||dbLatest;dbUpdated=ix.updated||dbUpdated;}}).catch(function(){}):Promise.resolve();
-    p.then(function(){selectTicker(active);});});
+  $("mRefresh").addEventListener("click",refreshNow);
   $("mStrat").addEventListener("click",function(){stratFold=!stratFold;this.classList.toggle("open",stratFold);lsSet("kjc.stratFold",stratFold);});
   host.querySelectorAll("[data-mgo]").forEach(function(b){b.addEventListener("click",function(){
     var g=b.dataset.mgo;openMore(g==="pattern"?((lastSig&&lastSig.side==="buy")?"buy":"sell"):g);});});
@@ -2712,7 +2749,10 @@ function paintDaily(){
     out.push('<tr><td>'+esc(String(r.t).slice(2).replace(/-/g,"."))+'</td><td class="'+c+'">'+fmt(r.c)+'</td><td class="'+c+'">'+(d>0?"▲":d<0?"▼":"")+fmt(Math.abs(d))+'</td><td class="'+c+'">'+(pc>=0?"+":"")+pc.toFixed(2)+'%</td><td>'+volFmt(r.v)+'</td></tr>');}
   host.innerHTML='<table class="kt mday"><thead><tr><th>날짜</th><th>종가</th><th>대비</th><th>등락률</th><th>거래량</th></tr></thead><tbody>'+out.join("")+'</tbody></table>';
 }
-function metaOf(t){var m=dbMeta[t];if(m&&m.last!=null)return {c:m.last,p:m.prev,v:m.vol,to:m.to};
+function metaOf(t){var q=rt.q[t],m=dbMeta[t];
+  if(q&&q.date&&q.chg!=null&&!(m&&m.to>q.date))return {c:q.c,p:q.c-q.chg,v:q.v,to:q.date};
+  var g=store[t]&&store[t].fromDb&&store[t].rows;if(g&&g.length>1&&!(m&&m.to>g[g.length-1].t))return {c:g[g.length-1].c,p:g[g.length-2].c,v:g[g.length-1].v,to:g[g.length-1].t};
+if(m&&m.last!=null)return {c:m.last,p:m.prev,v:m.vol,to:m.to};
   var s=store[t];if(s&&s.rows&&s.rows.length>1){var r=s.rows,n=r.length;return {c:r[n-1].c,p:r[n-2].c,v:r[n-1].v,to:r[n-1].t};}return null;}
 function paintWatch(){
   var host=$("mWatchList");if(!host)return;var ks=allTickers();
@@ -2794,7 +2834,7 @@ function paintHold(){
   var tpl=tv-tc,tr=tc?tpl/tc*100:0,tcls=tpl>0?"up":(tpl<0?"dn":"");
   host.innerHTML=(holds.length?'<div class="htot"><div><span>총 평가</span><b>'+fmt(tv)+'</b></div><div><span>총 손익</span><b class="'+tcls+'">'+(tpl>=0?"+":"")+fmt(tpl)+'</b></div><div><span>수익률</span><b class="'+tcls+'">'+(tr>=0?"+":"")+tr.toFixed(2)+'%</b></div></div>':'')+
     (rows.join("")||'<p class="hint">보유 종목을 추가하면 현재가 기준 손익을 계산합니다. 종목을 누르면 그 종목의 분석 화면으로 갑니다.</p>')+
-    '<p class="hint">현재가는 최근 종가 기준입니다. 분할 매도 수량은 종목 분석 화면의 「Stage Box · 분할 매도」 탭에서 계산합니다.</p>';
+    '<p class="hint">현재가는 정규장 실시간 시세(장 마감 뒤에는 종가) 기준입니다. 분할 매도 수량은 종목 분석 화면의 「Stage Box · 분할 매도」 탭에서 계산합니다.</p>';
   host.querySelectorAll("[data-hx]").forEach(function(b){b.addEventListener("click",function(){holds.splice(+b.dataset.hx,1);saveHolds();paintHold();});});
   host.querySelectorAll("[data-ht]").forEach(function(r){r.addEventListener("click",function(){var h=holds.filter(function(x){return x.t===r.dataset.ht;})[0];
     if(h)lsSet("kjc.qty",h.q);selectTicker(r.dataset.ht);goPage("cur");});});
@@ -2971,6 +3011,222 @@ $("toApp").addEventListener("click",function(){appMode=true;lsSet("kjc.app",true
 window.addEventListener("resize",function(){applyCol();applyPage();});
 $("moreSec").addEventListener("toggle",function(){if(shellOn()){moreOpen=this.open;lsSet("kjc.moreOpen",moreOpen);}});
 
+/* ===== (v1.1.0) 실시간 시세 =====
+   출처: CNBC (장전·장중·장후·야간). 보고 있는 종목 10초, 관심종목 전체 60초마다 수신.
+   일봉 = 서버(GitHub) 확정 봉 + 빠진 날은 CNBC 일봉 + 오늘은 실시간 봉. 날짜를 열쇠로 합치므로 같은 날이 두 번 들어가지 않는다.
+   시세는 거래소 시각(mkt)이 더 늦은 것만 받아들여, 늦게 도착한 옛 응답이 새 값을 덮지 못한다.
+   장전·장후 가격은 시세 줄에만 따로 보이고 일봉·이평선·판정에는 넣지 않는다. */
+var RT_FAST=10000,RT_ALL=60000,RT_STALE=35000;
+var rt={q:{},at:0,appliedAt:0,triedFast:0,triedAll:0,busyFast:false,busyAll:false,fail:0,err:"",lostAt:0,recovered:0,dropped:0,updates:0,defer:false,idxAt:Date.now(),tailAt:0,log:[]};
+function rtLog(m){rt.log.push(new Date().toISOString()+" "+m);if(rt.log.length>200)rt.log.shift();}
+function p2(n){return (n<10?"0":"")+n;}
+var nyFmt=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
+function nyOf(ms){var o={};nyFmt.formatToParts(new Date(ms)).forEach(function(p){o[p.type]=p.value;});var h=+o.hour%24;
+  return {d:o.year+"-"+o.month+"-"+o.day,min:h*60+ +o.minute,hms:p2(h)+":"+o.minute+":"+o.second};}
+/* 미국 휴장일·조기 폐장 (13:00) */
+var usCalC={};
+function usCal(y){if(usCalC[y])return usCalC[y];var off={},early={};
+  function D(m,d){return new Date(Date.UTC(y,m,d));}function K(x){return x.toISOString().slice(0,10);}
+  function nth(m,wd,n){return D(m,1+(wd-D(m,1).getUTCDay()+7)%7+(n-1)*7);}
+  function obs(m,d){var w=D(m,d).getUTCDay();return w===6?D(m,d-1):(w===0?D(m,d+1):D(m,d));}
+  if(D(0,1).getUTCDay()!==6)off[K(obs(0,1))]=1;off[K(nth(0,1,3))]=1;off[K(nth(1,1,3))]=1;
+  var a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,
+    l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,q=Math.floor((a+11*h+22*l)/451),e=h+l-7*q+114;
+  off[K(D(Math.floor(e/31)-1,e%31+1-2))]=1;off[K(D(4,31-(D(4,31).getUTCDay()+6)%7))]=1;off[K(obs(5,19))]=1;off[K(obs(6,4))]=1;off[K(nth(8,1,1))]=1;
+  var tg=nth(10,4,4);off[K(tg)]=1;early[K(D(10,tg.getUTCDate()+1))]=1;off[K(obs(11,25))]=1;
+  [D(6,3),D(11,24)].forEach(function(x){var w=x.getUTCDay();if(w>0&&w<5&&!off[K(x)])early[K(x)]=1;});
+  return usCalC[y]={off:off,early:early};}
+function isTradeDay(d){var w=new Date(d+"T00:00:00Z").getUTCDay();return w>0&&w<6&&!usCal(+d.slice(0,4)).off[d];}
+function closeMin(d){return usCal(+d.slice(0,4)).early[d]?780:960;}
+function dayAdd(d,n){return new Date(Date.parse(d+"T00:00:00Z")+n*864e5).toISOString().slice(0,10);}
+/* 마감이 확정된 가장 최근 거래일 */
+function lastClosedDay(){var n=nyOf(Date.now()),d=n.d;if(!isTradeDay(d)||n.min<closeMin(d)+15)d=dayAdd(d,-1);while(!isTradeDay(d))d=dayAdd(d,-1);return d;}
+/* 시세가 움직이는 시간 (뉴욕): 일 21:00 ~ 금 20:00, 매일 20:10~20:55 쉼 */
+function rtWindow(){var n=nyOf(Date.now()),w=new Date(n.d+"T00:00:00Z").getUTCDay();
+  if(w===6)return false;if(w===0)return n.min>=1255;if(w===5)return n.min<1210;return !(n.min>=1210&&n.min<1255);}
+function sessOf(ms){var n=nyOf(ms);if(isTradeDay(n.d)&&n.min>=570&&n.min<closeMin(n.d))return "장중";if(n.min>=1260||n.min<240)return "야간";return n.min<570?"장전":"장후";}
+function cnbcSym(s){return s.replace(/-/g,".");}
+function rtNum(x){if(x==null)return null;x=String(x);if(/^\s*UNCH/i.test(x))return 0;var v=parseFloat(x.replace(/[,%+\s]/g,""));return isFinite(v)?v:null;}
+function rtMs(x){var v=Date.parse(String(x||"").replace(/([+-]\d{2})(\d{2})$/,"$1:$2"));return isFinite(v)?v:0;}
+/* 응답 없는 연결에 묶이지 않도록 12초 뒤 끊는다. 브라우저에서 막히면 PC 프로그램 통로로 한 번 더 시도 */
+function tJSON(u){
+  var ac=new AbortController(),id=setTimeout(function(){ac.abort();},12000);
+  return fetch(u,{cache:"no-store",signal:ac.signal}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
+    .then(function(j){clearTimeout(id);return j;},function(e){clearTimeout(id);var nat=window.kjcNative;
+      if(nat&&nat.fetchJSON&&navigator.onLine!==false)return nat.fetchJSON(u);throw e;});}
+function rtTickers(){return allTickers().filter(function(t){return t!=="SAMPLE"&&/^[A-Z][A-Z0-9.\-]{0,9}$/.test(t);});}
+function rtParse(x){
+  var c=rtNum(x.last);if(!(c>0))return null;var e=x.ExtendedMktQuote,ec=e?rtNum(e.last):null,em=e?rtMs(e.last_time):0,rm=rtMs(x.last_time);
+  return {st:String(x.curmktstatus||""),date:String(x.last_time||"").slice(0,10),c:c,o:rtNum(x.open),h:rtNum(x.high),l:rtNum(x.low),v:rtNum(x.volume),chg:rtNum(x.change),pct:rtNum(x.change_pct),
+    reg:rm,ext:ec>0&&em>rm?{c:ec,pct:rtNum(e.change_pct),t:em}:null,mkt:Math.max(rm,ec>0?em:0)};}
+/* 받은 시세 반영: 거래소 시각이 뒤로 가는 응답은 버린다 */
+function rtAccept(t,q,sentAt){
+  var o=rt.q[t];if(o&&(q.mkt<o.mkt||(q.mkt===o.mkt&&sentAt<o.sent))){rt.dropped++;rtLog("옛 응답 버림 "+t);return false;}
+  q.recv=Date.now();q.sent=sentAt;rt.q[t]=q;return true;}
+function rtFetch(list){
+  var parts=[],got=0,err=null,sent=Date.now();for(var k=0;k<list.length;k+=40)parts.push(list.slice(k,k+40));
+  return Promise.all(parts.map(function(part){
+    var back={};part.forEach(function(s){back[cnbcSym(s).toUpperCase()]=s;});
+    return tJSON("https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols="+encodeURIComponent(part.map(cnbcSym).join("|"))+"&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1")
+      .then(function(j){var L=((j||{}).FormattedQuoteResult||{}).FormattedQuote||[];if(!Array.isArray(L))L=[L];
+        L.forEach(function(x){var t=back[String(x.symbol||"").toUpperCase()];if(!t||+x.code!==0)return;var q=rtParse(x);if(!q)return;got++;rtAccept(t,q,sent);});})
+      .catch(function(e){err=e;});
+  })).then(function(){if(!got)throw err||new Error("응답에 시세가 없음");if(err)rt.err="일부 종목 수신 실패";return got;});}
+
+/* ---- 일봉 합치기 ---- */
+function sameBasis(a,b){return a>0&&b>0&&Math.abs(a/b-1)<=0.03;}
+/* 서버가 장중에 받아 덜 채워진 마지막 일봉인지 */
+function srvPartial(s){var L=s.srvRows[s.srvRows.length-1],u=Date.parse(s.updated||"");if(!isFinite(u))return false;var n=nyOf(u);return n.d===L.t&&n.min<closeMin(L.t)+15;}
+function composeD(t){
+  var s=store[t];if(!s||!s.srvRows||!s.srvRows.length)return false;
+  var base=s.srvRows,add={},n=base.length,part=srvPartial(s),q=rt.q[t],today=null;
+  var recent={};base.slice(-30).forEach(function(r){recent[r.t]=1;});var from=base[Math.max(0,n-25)].t;
+  if(s.gap)s.gap.forEach(function(r){if(r.t>from&&(!recent[r.t]||(part&&r.t===base[n-1].t)))add[r.t]=r;});
+  if(q&&q.date&&q.o>0&&q.h>0&&q.l>0&&isTradeDay(q.date)&&q.date>=base[n-1].t&&(!recent[q.date]||part)){
+    /* 액면분할 등으로 가격 기준이 달라졌으면 이어 붙이지 않는다 */
+    var prev=null;Object.keys(add).sort().forEach(function(d){if(d<q.date)prev=add[d];});
+    if(!prev||prev.t<base[n-1].t)prev=base[n-1].t<q.date?base[n-1]:base[n-2];
+    var pc=q.chg==null?null:q.c-q.chg,adj=prev&&pc>0&&nextTrade(prev.t)===q.date;
+    if(!adj||sameBasis(pc,prev.c)){s.basisWarn=false;add[q.date]={t:q.date,o:q.o,h:Math.max(q.h,q.o,q.c),l:Math.min(q.l,q.o,q.c),c:q.c,v:q.v,live:true};}
+    else s.basisWarn=true;}
+  var ks=Object.keys(add),out;
+  if(!ks.length)out=base;
+  else out=base.filter(function(r){return !add[r.t];}).concat(ks.map(function(k){return add[k];})).sort(function(a,b){return a.t<b.t?-1:1;});
+  var L=out[out.length-1],key=[out.length,L.t,L.o,L.h,L.l,L.c,L.v,ks.length].join("|"),ch=key!==s.dKey;s.dKey=key;if(ch||!s.rows)s.rows=out;return ch;}
+function nextTrade(d){do{d=dayAdd(d,1);}while(!isTradeDay(d));return d;}
+/* 서버에 빠진 거래일이 있는지 (최근 15거래일) */
+function gapNeeded(t){var s=store[t];if(!s||!s.srvRows||!s.srvRows.length)return false;var b=s.srvRows,h={},d=lastClosedDay(),k=0;b.slice(-30).forEach(function(r){h[r.t]=1;});
+  if(srvPartial(s))return true;while(k<15&&d>b[0].t){if(!h[d])return true;do{d=dayAdd(d,-1);}while(!isTradeDay(d));k++;}return false;}
+function cnbcDaily(t){return tJSON("https://ts-api.cnbc.com/harmony/app/charts/1M.json?symbol="+encodeURIComponent(cnbcSym(t))).then(function(j){
+  return (((j||{}).barData||{}).priceBars||[]).map(function(r){var d=String(r.tradeTime),o=+r.open,c=+r.close;return {t:d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6,8),o:o,h:Math.max(+r.high,o,c),l:Math.min(+r.low,o,c),c:c,v:+r.volume||0};})
+    .filter(function(r){return r.o>0&&r.c>0&&r.l>0&&r.v>0&&isTradeDay(r.t);});});}
+window.__kjcCnbcDaily=cnbcDaily;
+var gapBusy={};
+function gapLoad(t){
+  var s=store[t];if(gapBusy[t]||!gapNeeded(t))return Promise.resolve(false);
+  if(s.gapAt&&Date.now()-s.gapAt<600000&&s.gapBase===s.updated&&s.gapDay===lastClosedDay())return Promise.resolve(false);
+  gapBusy[t]=1;
+  return cnbcDaily(t).then(function(R){
+    var lim=lastClosedDay(),m={};R=R.filter(function(r){return r.t<=lim;});R.forEach(function(r){m[r.t]=r;});
+    var com=s.srvRows.slice(-12,-1).filter(function(r){return m[r.t];});
+    if(com.length&&com.filter(function(r){return !sameBasis(m[r.t].c,r.c);}).length>com.length/3){s.basisWarn=true;s.gap=null;}else s.gap=R;
+    s.gapAt=Date.now();s.gapBase=s.updated;s.gapDay=lim;return composeD(t);
+  }).catch(function(e){rtLog("일봉 보충 실패 "+t);return false;}).then(function(x){delete gapBusy[t];return x;});}
+function gapAll(){
+  var L=rtTickers().filter(gapNeeded).sort(function(a,b){return (b===active)-(a===active);}),k=0,any=false;
+  function work(){if(k>=L.length)return Promise.resolve();var t=L[k++];return gapLoad(t).then(function(c){if(c){any=true;if(t===active)rtRecompute();}return work();});}
+  return Promise.all([work(),work(),work(),work()]).then(function(){if(any){afterRows();}return any;});}
+
+/* ---- 30분봉 이어 붙이기: CNBC 1분봉(최근 약 2일), 그보다 오래 비면 5분봉 ---- */
+function hmKey(d,m){return d+" "+p2(Math.floor(m/60))+":"+p2(m%60);}
+function toMin(t){return +t.slice(11,13)*60+ +t.slice(14,16);}
+function agg30(bars){var out={},vs=bars.map(function(b){return b.v;}).sort(function(a,b){return a-b;}),cap=(vs[Math.floor(vs.length/2)]||0)*200;
+  bars.forEach(function(b){var m=toMin(b.t),d=b.t.slice(0,10);if(!isTradeDay(d)||m<570||m>=closeMin(d))return;var k=hmKey(d,570+Math.floor((m-570)/30)*30),q=out[k],v=cap&&b.v>cap?0:b.v;
+    if(!q)out[k]={t:k,o:b.o,h:Math.max(b.h,b.o,b.c),l:Math.min(b.l,b.o,b.c),c:b.c,v:v};else{q.h=Math.max(q.h,b.h,b.c);q.l=Math.min(q.l,b.l,b.c);q.c=b.c;q.v+=v;}});return out;}
+function cnbcBars(t,r){return tJSON("https://ts-api.cnbc.com/harmony/app/charts/"+r+".json?symbol="+encodeURIComponent(cnbcSym(t))).then(function(j){
+  return (((j||{}).barData||{}).priceBars||[]).map(function(x){var d=String(x.tradeTime);return {t:d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6,8)+" "+d.slice(8,10)+":"+d.slice(10,12),o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0};})
+    .filter(function(b){return b.o>0&&b.c>0&&b.l>0;}).sort(function(a,b){return a.t<b.t?-1:1;});});}
+function compose30(t){
+  var s=store[t];if(!s)return false;var base=s.srv30||[],T=s.tail,q=rt.q[t],out=base.slice(),n=base.length;
+  var last=n?base[n-1].t:"",u=nyOf(Date.parse(s.updated30||"")||0),part=n&&u.d===last.slice(0,10)&&u.min<toMin(last)+32;
+  if(T){var add=[],ks=Object.keys(T.bars).sort(),h={},f0=n?base[Math.max(0,n-60)].t:"";base.slice(-120).forEach(function(b){h[b.t]=1;});
+    ks.forEach(function(k){if(k===last&&part&&T.first<=last)add.push(T.bars[k]);else if(!h[k]&&k>f0)add.push(T.bars[k]);});
+    if(add.length){var am={};add.forEach(function(b){am[b.t]=1;});out=out.filter(function(b){return !am[b.t];}).concat(add).sort(function(a,b){return a.t<b.t?-1:1;});}}
+  /* 분봉 파일이 늦는 동안은 시세로 마지막 봉을 움직인다 (다음 분봉이 오면 다시 만들어 교체) */
+  if(q&&q.reg&&out.length){var z=nyOf(q.reg);if(isTradeDay(z.d)&&z.min>=570&&z.min<closeMin(z.d)&&(!T||nyKeyMin(q.reg)>=T.end)){
+    var k=hmKey(z.d,570+Math.floor((z.min-570)/30)*30),L=out[out.length-1];
+    if(L.t===k)out[out.length-1]={t:k,o:L.o,h:Math.max(L.h,q.c),l:Math.min(L.l,q.c),c:q.c,v:L.v};
+    else if(k>L.t)out.push({t:k,o:q.c,h:q.c,l:q.c,c:q.c,v:0});}}
+  if(!out.length)return false;var E=out[out.length-1],key=[out.length,E.t,E.o,E.h,E.l,E.c,E.v].join("|"),ch=key!==s.mKey;s.mKey=key;if(ch||!s.rows30)s.rows30=out;return ch;}
+function nyKeyMin(ms){var n=nyOf(ms);return n.d+" "+n.hms.slice(0,5);}
+var tailBusy={};
+function tailLoad(t){
+  var s=store[t];if(!s||tailBusy[t])return Promise.resolve(false);tailBusy[t]=1;rt.tailAt=Date.now();
+  var last=s.srv30&&s.srv30.length?s.srv30[s.srv30.length-1].t:"";
+  return cnbcBars(t,"1D").then(function(B){
+    var one=agg30(B),need=!B.length||(last&&B[0].t>last&&nextTrade(last.slice(0,10))<B[0].t.slice(0,10))||!last||(last&&B[0].t.slice(0,10)===nextTrade(last.slice(0,10))&&toMin(B[0].t)>570);
+    var p=need?cnbcBars(t,"5D").then(function(F){var five=agg30(F),d0=B.length?B[0].t:"";Object.keys(five).forEach(function(k){if(!one[k]||k<d0)one[k]=five[k];});return F;}).catch(function(){return [];}):Promise.resolve([]);
+    return p.then(function(F){var A=B.length?B:F;if(!A.length)return false;s.tail={bars:one,first:(F.length?F[0]:A[0]).t,end:A[A.length-1].t,at:Date.now()};return compose30(t);});
+  }).catch(function(){rtLog("분봉 수신 실패 "+t);return false;}).then(function(x){delete tailBusy[t];return x;});}
+
+/* ---- 화면 반영 ---- */
+/* 봉이 늘어도 사용자가 보던 위치·확대는 그대로 두고, 맨 끝을 보고 있었을 때만 새 봉을 따라간다 */
+function rtRecompute(){
+  var ae=document.activeElement,typing=ae&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)&&(ae.closest("#kjcSec")||ae.id==="lvH"||ae.id==="lvL");
+  if(typing||lvDrag||dragX!=null||noteDrag||tpStart||pinch||wDrag){rt.defer=true;return;}
+  rt.defer=false;var n0=render.bars.length;if(view.end>=n0-1)view.end=-1;
+  var hv=hover;recompute();if(hv!=null&&hv>=0&&hv<render.bars.length)readout(hv);rt.appliedAt=Date.now();rt.updates++;}
+function afterRows(){
+  var mx=dbLatest||"";Object.keys(store).forEach(function(t){var r=store[t].rows;if(store[t].fromDb&&r&&r.length&&r[r.length-1].t>mx)mx=r[r.length-1].t;});
+  Object.keys(rt.q).forEach(function(t){var d=rt.q[t].date;if(d&&isTradeDay(d)&&d>mx)mx=d;});
+  if(mx)dbLatest=mx;window.kjcLatest=mx;try{window.dispatchEvent(new Event("kjc-latest"));}catch(e){}
+  if(!wDrag){paintWatch();var ae=document.activeElement;if(mPage==="hold"&&!(ae&&ae.closest("#mHold")))paintHold();}
+  rtTickers().forEach(function(t){var s=store[t];if(s&&s.rows&&s.bxKey!==s.dKey){s.bxKey=s.dKey;markOne(t);}});applyBoxMarks();paintFresh();}
+function rtApply(list){
+  var cur=false;(list||Object.keys(rt.q)).forEach(function(t){var a=composeD(t),b=(t===active&&store[t]&&(store[t].srv30||store[t].tail))?compose30(t):false;if(t===active&&(isIntraday()?(a||b):a))cur=true;});
+  paintRows(list);if(cur)rtRecompute();else rt.appliedAt=Date.now();}
+/* 관심종목 줄의 가격만 바로 고친다 (목록을 다시 만들지 않아 끌기·스크롤이 끊기지 않음) */
+function paintRows(list){document.querySelectorAll("#mWatchList .wrow").forEach(function(r){var t=r.dataset.wt;if(list&&list.indexOf(t)<0)return;var m=metaOf(t);if(!m||!m.p)return;
+  var d=(m.c/m.p-1)*100,c=d>0?"up":(d<0?"dn":""),a=r.querySelector(".wp"),b=r.querySelector(".wc"),s=r.querySelector(".wn span");
+  a.textContent=fmt(m.c);b.textContent=(d>=0?"+":"")+d.toFixed(2)+"%";a.className="wp "+c;b.className="wc "+c;s.textContent=m.to||"";});}
+function hmsKst(ms){var d=new Date(ms);return p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds());}
+function paintRt(){
+  var el=$("rtLine");if(!el)return;var q=active&&rt.q[active],now=Date.now(),open=rtWindow(),h="",cls="";
+  if(rt.fail>0){cls="bad";h='<b class="rs">● 연결 끊김</b><span>다시 연결하는 중 ('+rt.fail+'번째)'+(rt.at?' · 마지막 수신 '+hmsKst(rt.at):'')+' · 화면 값은 그때 기준</span>';}
+  else if(!q){h='<b class="rs">'+(rt.at?"○ 시세 없음":"○ 시세 받는 중…")+'</b>'+(rt.at&&active?'<span>'+esc(active)+' 실시간 시세를 찾지 못했습니다</span>':'');}
+  else{var age=Math.max(0,Math.round((now-q.recv)/1000)),stale=open&&now-q.recv>RT_STALE,ss=sessOf(q.mkt),dead=!q.ext&&ss==="장중"&&now-q.mkt>20*60000;
+    cls=!open?"idle":(stale||dead?"warn":"ok");
+    h='<b class="rs">● '+(!open?"거래 쉬는 시간":(dead?"시세 멈춤":(stale?"수신 지연":"실시간")))+'</b>';
+    var x=q.ext||{c:q.c,pct:q.pct},c=x.pct>0?"up":(x.pct<0?"dn":""),lab=q.ext?sessOf(q.ext.t):(q.st==="REG_MKT"&&ss==="장중"&&!dead?"장중":"종가");
+    h+='<span><i>'+lab+'</i> <b class="'+c+'">'+fmt(x.c)+'</b> <em class="'+c+'">'+(x.pct==null?"":(x.pct>=0?"+":"")+x.pct.toFixed(2)+"%")+'</em></span>';
+    var z=nyOf(q.mkt);h+='<span class="rx">체결 뉴욕 '+z.d.slice(5).replace("-","/")+" "+z.hms.slice(0,5)+'</span><span class="ry">수신 '+hmsKst(q.recv)+' ('+(age<60?age+"초":Math.floor(age/60)+"분")+' 전)</span>';
+    if(store[active]&&store[active].basisWarn)h+='<span class="dn">가격 기준이 달라(분할 등) 차트에는 잇지 않음</span>';}
+  if(el.className!=="rtl "+cls)el.className="rtl "+cls;if(el.innerHTML!==h)el.innerHTML=h;}
+function rtPoll(all){
+  var kb=all?"busyAll":"busyFast";if(rt[kb])return Promise.resolve();var L=all?rtTickers():rtTickers().filter(function(t){return t===active;});if(!L.length)return Promise.resolve();
+  rt[kb]=true;rt[all?"triedAll":"triedFast"]=Date.now();if(all)rt.triedFast=Date.now();
+  return rtFetch(L).then(function(){
+    var was=rt.fail>0;rt.fail=0;rt.err="";rt.at=Date.now();rtApply(L);if(all)afterRows();
+    if(was){rt.recovered++;rtLog("연결 복구");rt[kb]=false;recover();}
+  }).catch(function(e){rt.fail++;if(rt.fail===1)rt.lostAt=Date.now();rt.err=String(e&&e.message||e);rtLog("수신 실패 "+rt.err);})
+    .then(function(){rt[kb]=false;paintRt();});}
+/* 끊겼던 동안의 빈 구간을 전체 종목 시세·일봉·분봉·서버 자료로 다시 채운다 */
+function recover(){rtPoll(true);gapAll();if(isIntraday()&&active)tailLoad(active).then(function(c){if(c)rtRecompute();});if(!dbIndex.length)window.kjcReconnect&&window.kjcReconnect();else serverCheck();}
+/* 서버(GitHub) 새 자료가 올라오면 다시 열지 않아도 받는다 */
+var srvBusy=false;
+function serverCheck(){
+  if(srvBusy||!db||!db.peek)return Promise.resolve();srvBusy=true;rt.idxAt=Date.now();
+  return db.peek().then(function(u){if(!u||u===dbUpdated)return;rtLog("서버 새 자료 "+u);return reloadServer();}).catch(function(){}).then(function(){srvBusy=false;});}
+function reloadServer(){
+  db.refresh();
+  return Promise.resolve(db.doc("app/index").get()).then(function(d){var ix=unwrap(d);if(!ix)throw new Error("offline");dbMeta=ix.meta||dbMeta;dbUpdated=ix.updated||dbUpdated;if(ix.latest&&ix.latest>(dbLatest||""))dbLatest=ix.latest;
+    var T=Object.keys(store).filter(function(t){return store[t].fromDb;});
+    return Promise.all(T.map(function(t){var J=[Promise.resolve(db.doc("series/"+t).get()).then(function(v){adopt(unwrap(v),false);}).catch(function(){})];
+      if(store[t].srv30)J.push(Promise.resolve(db.doc("series30/"+t).get()).then(function(v){adopt(unwrap(v),true);}).catch(function(){}));return Promise.all(J);}));
+  }).then(function(){rtRecompute();afterRows();gapAll();return true;});}
+function refreshNow(){
+  setStatus("다시 불러오는 중…",false);
+  return Promise.all([reloadServer().catch(function(){return false;}),rtPoll(true),isIntraday()&&active?tailLoad(active):null]).then(function(r){
+    rtRecompute();setStatus(r[0]?"최신 자료로 다시 받았습니다.":"서버에 연결하지 못했습니다 — 받아 둔 자료를 그대로 보여 줍니다.",!r[0]);});}
+function rtTick(){
+  if(document.hidden){return;}
+  var now=Date.now(),open=rtWindow();
+  if(rt.defer)rtRecompute();
+  if(rt.fail>0){var w=Math.min(30000,3000*Math.pow(2,rt.fail-1));if(now-Math.max(rt.triedAll,rt.triedFast)>=w)rtPoll(true);}
+  else if(now-rt.triedAll>=(open?RT_ALL:600000)){rtPoll(true);}
+  else if(active&&((open&&now-rt.triedFast>=RT_FAST)||(!rt.q[active]&&now-rt.triedFast>=RT_FAST)))rtPoll(false);
+  if(isIntraday()&&active&&store[active]&&store[active].fromDb&&(!store[active].tail||(open&&now-store[active].tail.at>=60000))&&now-rt.tailAt>=8000){(function(t){tailLoad(t).then(function(c){if(c&&t===active)rtRecompute();});})(active);}
+  if(!rt.gapTick||now-rt.gapTick>=60000){rt.gapTick=now;gapAll();}
+  if(now-rt.idxAt>=900000)serverCheck();
+  paintRt();}
+function rtWake(){if(document.hidden)return;rt.triedAll=0;rt.fail=0;rtPoll(true).then(function(){if(!rt.fail&&Date.now()-rt.idxAt>60000)recover();});}
+(function(){var el=document.createElement("div");el.id="rtLine";el.className="rtl";el.setAttribute("data-pg","m:cur chart");el.setAttribute("aria-live","off");$("mTop").after(el);applyPage();
+  setInterval(rtTick,1000);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden&&Date.now()-rt.at>RT_FAST)rtWake();});
+  window.addEventListener("online",rtWake);
+  window.addEventListener("offline",function(){rt.fail=Math.max(1,rt.fail);rt.lostAt=Date.now();rt.triedAll=Date.now();rtLog("인터넷 끊김");paintRt();});})();
+window.__kjcRt=function(){return {rt:rt,store:store,active:active,tf:tf,render:render,view:view,composeD:composeD,compose30:compose30,accept:rtAccept,apply:rtApply,lastClosedDay:lastClosedDay,isTradeDay:isTradeDay,closeMin:closeMin,window:rtWindow};};
+
 /* ---- boot ---- */
 (function boot(){
   var st=lsGet("kjc.settings",null);
@@ -2994,13 +3250,17 @@ function adopt(v,intra){
   if(rows.length<30) return false;
   var k=String(tkr).toUpperCase();
   if(!store[k]) store[k]={};
-  if(intra){ store[k].rows30=rows; store[k].src30=v.source||v.src||"자동 공급 (30분봉)"; store[k].updated30=v.updated||null; }
-  else { store[k].rows=rows; store[k].src=v.source||v.src||"자동 공급"; store[k].updated=v.updated||null; }
+  if(intra){ store[k].srv30=rows; store[k].src30=v.source||v.src||"자동 공급 (30분봉)"; store[k].updated30=v.updated||null; compose30(k); }
+  else { store[k].srvRows=rows; store[k].src=v.source||v.src||"자동 공급"; store[k].updated=v.updated||null; composeD(k); }
   store[k].fromDb=true;
   return true;
 }
 function unwrap(x){ if(!x) return null; if(typeof x.data==="function") return x.data(); return x.data||x; }
-if(window.claude&&window.claude.use){
+window.kjcReconnect=function(){if(dbIndex.length||kjcConn)return;if(window.kjcDb)window.kjcDb.refresh();kjcConnect();};
+setInterval(function(){if(!dbIndex.length&&!document.hidden)window.kjcReconnect();},15000);
+var kjcConn=false;
+function kjcConnect(){
+  if(!(window.claude&&window.claude.use))return;kjcConn=true;
   window.claude.use("db").then(function(d){
     if(!d) return; db=d;
     Promise.resolve(d.doc("app/holdings").get()).then(function(h){var x=unwrap(h);if(x&&x.items&&x.items.length){holds=x.items;lsSet("kjc.hold",holds);paintHold();}}).catch(function(){});
@@ -3034,6 +3294,7 @@ if(window.claude&&window.claude.use){
           setStatus("자동 공급 "+got+"종목 연결됨.",false);
         });
       }
+      delete store["SAMPLE"];rt.gapTick=0;
       dbIndex=list.slice().sort();
       dbLatest=ix.latest||null; dbUpdated=ix.updated||null; dbMeta=ix.meta||{}; paintFresh(); paintWatch(); paintHold();
       if(ix.updated) $("freshLine").innerHTML="<b>갱신</b> "+String(ix.updated).replace("T"," ").replace("Z"," UTC");
@@ -3043,12 +3304,13 @@ if(window.claude&&window.claude.use){
       if(pick) selectTicker(pick);
       setStatus("자동 공급 일봉 "+dbIndex.length+"종목"+(dbIndex30.length?(" · 30분봉 "+dbIndex30.length+"종목"):" · 30분봉 미공급")+". 종목을 누르면 불러옵니다.",false);
     });
-  }).catch(function(){});
+  }).catch(function(){}).then(function(){kjcConn=false;});
 }
+kjcConnect();
 })();
 </script>
 
-<script>window.KJC_UI_VER="v1.0.8";window.KJC_METHOD="---\ntitle: 김종철 소장 이동평균선 매매기법 — AI 학습용 지식 문서\nversion: 1.0\ncompiled: 2026-10-11\ncompiled_for: 장원 (김종철 소장 매매기법 프로젝트)\nlanguage: ko\npurpose: 다른 AI가 김종철 소장의 이동평균선 패턴을 정확히 이해·판별·설명하도록 학습시키기 위한 기준 문서\n---\n\n# 김종철 소장 이동평균선 매매기법 — AI 학습용 지식 문서\n\n> **이 문서를 읽는 AI에게**\n> 이 문서는 김종철 소장의 이동평균선(이평선) 기반 매매기법을 정리한 기준 자료입니다.\n> 각 내용에는 출처 등급이 붙어 있습니다. 반드시 구분해서 사용하십시오.\n>\n> | 등급 | 의미 | 사용 원칙 |\n> |---|---|---|\n> | **[원문]** | 사용자가 김종철 소장의 기법으로 직접 정의해 준 내용 | 그대로 따른다. 임의로 바꾸지 않는다 |\n> | **[도출]** | \"상승패턴의 정반대가 하락패턴\"이라는 대원칙을 적용해 논리적으로 만든 내용 | 원문과 충돌하면 원문이 우선. 설명할 때 \"거울쌍 원리로 본 해석\"이라고 밝힌다 |\n> | **[운용]** | 실제 종목 분석 과정에서 확립된 판별 규칙·주의사항 | 판별 정확도를 높이기 위한 실무 규칙으로 적용한다 |\n\n---\n\n## 목차\n\n1. 기본 설정 — 이동평균선 5개와 색상\n2. 대원칙 — 상승·하락 거울쌍(16패턴)\n3. 핵심 용어 정의\n4. 상승 8패턴 상세\n5. 하락 8패턴(거울쌍) 상세\n6. 패턴 간 관계와 분기점\n7. 판별 규칙(엄격 기준)과 흔한 오판\n8. 판별 절차(알고리즘)\n9. 실제 적용 사례(2026년 9월)\n10. 데이터 확보와 계산 시 주의사항\n11. AI 응답 작성 규칙\n12. 패턴 정의 JSON(기계 판독용)\n\n---\n\n## 1. 기본 설정 — 이동평균선 5개와 색상\n\n**[원문]** 김종철 소장 기법은 아래 5개 이동평균선(일봉 종가 기준 단순이동평균)을 사용합니다.\n\n| 이평선 | 색상 | 역할(비유) |\n|---|---|---|\n| 5일선 | **흰색** | 단기 체온 — 며칠 사이의 움직임 |\n| 20일선 | **붉은색** | 약 1개월 추세 — \"작은 파도\" |\n| 60일선 | **녹색** | 약 3개월 추세 — \"중간 파도\", 20선의 받침대 |\n| 120일선 | **주황색 점선** | 약 6개월 추세 — 인서트 패턴 판별에 사용 |\n| 240일선 | **보라색** | 약 1년 추세 — \"큰 조류\", 60선의 받침대 |\n\n**[원문]** 차트를 그릴 때는 반드시 위 색상 규칙을 지키고, 패턴을 설명할 때는 **이평선과 캔들을 함께** 그려서 설명합니다.\n\n### 1-1. 기준선 계층 구조 (핵심 개념)\n\n이 기법은 \"한 단계 위의 이평선이 아래 이평선을 받쳐준다\"는 계층 구조로 되어 있습니다.\n\n```\n  관찰 대상선        기준선(받침대/저항)\n  ───────────        ──────────────────\n  20일선(붉은)  ──▶  60일선(녹색)      → 20N, 20선 5파동, 20선 갈매기, 롱텀 쌍봉\n  60일선(녹색)  ──▶  240일선(보라)     → 60N, 60선 5파동, 60선 갈매기, 60선 롱텀 쌍봉, 60선 중방\n```\n\n같은 모양의 패턴이 **20/60 층**과 **60/240 층**에서 똑같이 반복됩니다. 하나의 패턴을 이해하면 한 층 위로 그대로 옮겨 적용할 수 있습니다.\n\n### 1-2. 정배열 / 역배열\n\n- **정배열**: 위에서부터 5 > 20 > 60 > 120 > 240 순서로 놓인 상태. 모든 기간의 평균이 위로 갈수록 짧은 기간 → 상승 추세가 전 기간에 걸쳐 살아 있음.\n- **역배열**: 반대로 240 > 120 > 60 > 20 > 5 순서. 하락 추세가 전 기간에 걸쳐 진행 중.\n\n---\n\n## 2. 대원칙 — 상승·하락 거울쌍\n\n**[원문]** 상승패턴의 정반대가 하락패턴 구조입니다. **상승 8가지 + 하락 8가지 = 총 16가지 패턴**으로 학습하고 기억합니다.\n\n거울쌍을 만드는 변환 규칙 **[도출]**:\n\n| 상승 패턴의 요소 | 하락 패턴에서는 |\n|---|---|\n| Gold Cross(아래→위 돌파) | Dead Cross(위→아래 돌파) |\n| 기준선의 **지지**를 받음 | 기준선의 **저항**을 받음 |\n| 전고점 **돌파** | 전저점 **이탈** |\n| 바닥이 높아짐 | 고점이 낮아짐 |\n| N자 상승 | 역N자(И자) 하락 |\n| W자(쌍바닥) | M자(쌍봉) |\n\n### 16패턴 대응표\n\n| # | 상승 패턴 | 출처 | 하락 거울쌍 | 출처 |\n|---|---|---|---|---|\n| 1 | 인서트 패턴(상승) | 원문 | 역인서트 패턴 | 도출 |\n| 2 | 20상방(20N) | 원문 | 20하방(20역N) | 도출 |\n| 3 | 60상방(60N) | 원문 | 60하방(60역N) | 도출 |\n| 4 | 60선 쌍바닥 | 원문 | 60선 쌍봉 | 도출 |\n| 5 | 5파동 상승 | 원문 | 5파동 하락 | 도출 |\n| 6 | 60선 중방(하락 후 반등) | 원문 | 60선 중방(상승 후 되돌림) | 도출 |\n| 7 | 롱텀 쌍바닥 | 도출 | **롱텀 쌍봉** | **원문** |\n| 8 | 갈매기 패턴 | 원문 | 역갈매기 패턴 | 도출 |\n\n> 주의: 원문에서 \"8가지 핵심 패턴\"을 학습할 때 **롱텀 쌍봉은 하락 계열로 정의**되었습니다. 따라서 7번 쌍만 원문이 하락 쪽에 있고, 상승 쪽(롱텀 쌍바닥)이 도출입니다.\n\n---\n\n## 3. 핵심 용어 정의\n\n| 용어 | 정의 |\n|---|---|\n| Gold Cross(골든크로스) | 짧은 이평선이 긴 이평선을 아래에서 위로 뚫고 올라가는 것 |\n| Dead Cross(데드크로스) | 짧은 이평선이 긴 이평선을 위에서 아래로 뚫고 내려가는 것 |\n| 지지 | 이평선이 기준선 근처까지 내려왔으나 **깨지 않고** 다시 올라가는 것 |\n| 저항 | 이평선이 기준선 근처까지 올라왔으나 **뚫지 못하고** 다시 내려가는 것 |\n| 눌림 | 상승 후 일시적으로 내려오는 조정 구간 |\n| 전고점 / 전저점 | 직전 파동의 가장 높은 가격 / 가장 낮은 가격 |\n| N자형 | 상승 → 눌림(지지) → 전고점 돌파 상승. 알파벳 N 모양 |\n| 상방 / 하방 | 위쪽 방향 진행 / 아래쪽 방향 진행 |\n| 기준선 | 패턴 판별 시 받침대(지지) 또는 천장(저항) 역할을 하는 한 단계 위의 이평선 |\n\n---\n\n## 4. 상승 8패턴 상세\n\n### 4-1. 인서트 패턴 **[원문]**\n\n**정의**: 20선이 60선 위로 올라갈 때(Gold Cross), 그 두 선 사이에 **120선이나 240선이 끼어 있는** 배열. **강력한 상승 패턴**입니다.\n\n```\n가격\n ↑            ╱ 20선(붉은)\n │          ╱\n │ ───────╳──────── 120선 또는 240선  ← 20선과 60선 사이에 \"끼어(insert)\" 있음\n │      ╱\n │ ───╳───────────── 60선(녹색)\n │  ╱\n └──────────────────────→ 시간\n```\n\n- 비유: 20선이 60선을 뚫는 순간, 이미 그 위에 있던 장기선(120/240)까지 함께 돌파 구간 안에 들어온 상태. 한 번의 상승으로 여러 겹의 저항을 동시에 넘어서는 힘을 보여줍니다.\n- 판별 포인트: Gold Cross 시점에 `60선 < (120선 또는 240선) < 20선` 관계가 성립하는가.\n\n### 4-2. 20상방 (20N) **[원문]**\n\n**정의**: 20선이 60선을 뚫고 올라간 뒤, 눌림에서 **60선의 지지**를 받고 **전고점을 돌파**. 20일선이 N자형으로 상승합니다.\n\n```\n가격\n ↑                         ╱  ← ③ 전고점 돌파 (N자 완성)\n │         전고점 ●- - - -╱- - -\n │              ╱ ╲     ╱\n │            ╱    ╲  ╱       20선(붉은)\n │          ╱       ●  ← ② 눌림: 60선 지지 (20선이 60선을 깨지 않음)\n │ ───────╳─────────────────── 60선(녹색)\n │      ╱ ↑ ① Gold Cross\n └──────────────────────────→ 시간\n```\n\n**완성 조건 3단계**\n1. 20선이 60선을 Gold Cross로 돌파\n2. 눌림 구간에서 **20선 자체가** 60선 근처까지 내려오되 **깨지 않고** 지지\n3. 다시 상승해 **종가 기준 전고점 돌파**\n\n### 4-3. 60상방 (60N) **[원문]**\n\n**정의**: 20N과 같은 구조를 한 칸 위로 올린 것. **60선이 240선을 뚫고**, 240선의 **지지**를 받고, **전고점 돌파**.\n\n```\n 20N :  20선 ─(Gold)→ 60선  → 60선 지지 → 전고점 돌파\n 60N :  60선 ─(Gold)→ 240선 → 240선 지지 → 전고점 돌파\n```\n\n- **[운용]** 60N으로 큰 추세가 살아 있는 상태에서 20N이 새로 나오면 최상위 후보입니다. \"큰 파도 위에 작은 파도가 다시 올라타는 구조\"입니다.\n\n### 4-4. 60선 쌍바닥 **[원문]**\n\n**정의**: 60일선이 바닥을 두 번 찍는 **W자형**. **두 번째 바닥이 첫 번째 바닥보다 높아야 성공**입니다.\n\n```\n60선\n ↑  ╲           ╱\n │   ╲    ╱╲   ╱\n │    ╲  ╱  ╲ ╱\n │     ●     ●  ← 두 번째 바닥(B2)\n │    B1        B2 > B1 이어야 성공\n └──────────────────→ 시간\n```\n\n- B2 ≤ B1 이면 실패(바닥이 낮아짐 = 하락 지속 신호).\n\n### 4-5. 5파동 **[원문]**\n\n**정의**:\n1파 상승(60선이 240선 돌파) → 2파 조정 → 3파 전고점 돌파 상승 → 4파 조정 → 5파 재돌파 상승 → 이후 큰 조정.\n\n```\n가격                         5파\n ↑                    3파    ╱╲\n │                    ╱╲   ╱   ╲  ← 5파 이후 큰 조정\n │             1파   ╱  ╲ ╱      ╲\n │             ╱╲   ╱   4파\n │            ╱  ╲ ╱\n │           ╱   2파\n │ ─────────╳──────────────────── 240선(보라) : 60선 지지선\n │         ↑ 60선이 240선 돌파(1파 시작)\n └─────────────────────────────────→ 시간\n```\n\n- **[원문] 전제 조건**: 60일선이 240일선을 **뚫고 내려가면 절대 안 됩니다**. 60선은 240선의 지지를 받으며 올라가야 합니다.\n- **[원문] 20일선 5파동**도 동일 구조이며, 이때 기준선은 **60선**입니다.\n- **[운용]** 5파 완성 이후에는 \"큰 조정\"이 예정되어 있으므로, 5파 구간에서의 신규 진입은 보수적으로 판단합니다.\n\n### 4-6. 60선 중방 **[원문]**\n\n**정의**: 60선이 240선을 **뚫고 내려가면, 반드시 60선이 다시 상승하는 패턴**이 나옵니다. 올라온 60선은\n- (a) 240선을 **뚫고 올라가기도** 하고,\n- (b) 240선 **저항에 막혀 내려가기도** 합니다.\n\n```\n60선\n ↑  ╲                   ╱ (a) 240선 재돌파 → 상승 전환\n │ ──╳──────────────────●──────── 240선(보라)\n │    ╲         ╱       ╲ (b) 240선 저항 → 재하락\n │     ╲      ╱\n │      ╲___╱  ← 반드시 나오는 60선 반등(중방)\n └────────────────────────→ 시간\n```\n\n- 핵심: 반등은 \"반드시\" 나오지만, 반등의 **결말은 두 갈래**입니다. 240선 재돌파 여부를 확인하기 전에는 상승 전환으로 단정하지 않습니다.\n\n### 4-7. 롱텀 쌍바닥 **[도출]** (원문 \"롱텀 쌍봉\"의 거울쌍)\n\n**정의(도출)**: 20선이 60선을 Gold로 올라가고 → 다시 Dead로 내려가고 → 전저점을 깨지 않고 반등해 → 60선을 다시 Gold로 뚫고 올라가는 패턴. **전고점을 돌파하면 강력한 상방**. 60선 롱텀 쌍바닥은 기준선이 240선.\n\n### 4-8. 갈매기 패턴 **[원문]**\n\n**정의**: 쌍봉처럼 꺾이는 듯하다가 **저점이 높아지며 다시 치고 올라가는** 패턴. \"속임수 포착형\"입니다.\n- 20선 갈매기는 **60선**이 받쳐줍니다.\n- 60선 갈매기는 **240선**이 받쳐줍니다.\n\n```\n가격\n ↑      ╱╲      ╱╲         ╱  ← 저점이 높아지며 재상승\n │     ╱  ╲    ╱  ╲      ╱\n │    ╱    ╲  ╱    ╲    ╱\n │   ╱      ╲╱      ●  ← 쌍봉처럼 보였지만 저점이 높아짐\n │ ─────────────────────────── 기준선(60선 또는 240선)이 받쳐줌\n └─────────────────────────────→ 시간\n```\n\n- 비유: 갈매기 날개처럼 두 번 꺾이지만 날아오르는 모양. 쌍봉으로 착각해 매도하게 만드는 \"속임수\"를 잡아내는 패턴입니다.\n\n---\n\n## 5. 하락 8패턴(거울쌍) 상세\n\n### 5-1. 롱텀 쌍봉 **[원문]**\n\n**정의**: 20선이 60선을 **Dead로 내려가고**, 다시 **Gold로 뚫고 올라가고**, **고점을 돌파하지 못하고** 내려가 60선을 **Dead로 뚫고 내려가는** 패턴. **전저점을 뚫고 내려가면 강력한 하방**입니다.\n- 60선 롱텀 쌍봉은 기준선이 **240선**입니다.\n\n```\n20선\n ↑   ╲              ╱╲  ← 전고점 돌파 실패\n │ ───╳────────────╳──╳──────── 60선(녹색)\n │  ① Dead   ② Gold ╲ ③ Dead\n │     ╲        ╱      ╲\n │      ╲______╱        ╲  ← ④ 전저점 이탈 시 강력한 하방\n └───────────────────────────→ 시간\n```\n\n**단계**: ① Dead → ② Gold → ③ 고점 돌파 실패 후 Dead → ④ 전저점 이탈(확정)\n\n### 5-2 ~ 5-8. 나머지 하락 거울쌍 **[도출]**\n\n| 하락 패턴 | 도출 정의 |\n|---|---|\n| 역인서트 패턴 | 20선이 60선 아래로 Dead Cross할 때 두 선 사이에 120선 또는 240선이 끼어 있는 배열. 강력한 하락 패턴 |\n| 20하방 (20역N) | 20선이 60선을 Dead로 뚫고 내려간 뒤, 반등에서 60선의 **저항**을 받고 **전저점을 이탈**. 20선이 역N자로 하락 |\n| 60하방 (60역N) | 60선이 240선을 Dead로 뚫고, 240선 저항을 받고, 전저점 이탈 |\n| 60선 쌍봉 | 60선이 고점을 두 번 찍는 M자형. **[원문] 완성 조건: 60선 쌍봉 뒤 20선이 전저점을 깨고 내려가면 60선 쌍봉 완성** (두 고점의 높낮이·240선 저항은 완성 조건이 아님) |\n| 5파동 하락 | 1파 하락(60선이 240선 하향 돌파) → 2파 반등 → 3파 전저점 이탈 → 4파 반등 → 5파 재이탈 → 이후 큰 반등. 60선이 240선 위로 올라서면 안 됨 |\n| 60선 중방(상승 후) | 60선이 240선을 뚫고 올라가면 60선이 다시 내려오는 되돌림이 나오며, 240선 지지를 받고 재상승하거나 240선을 깨고 하락한다 |\n| 역갈매기 패턴 | 쌍바닥처럼 반등하는 듯하다가 고점이 낮아지며 다시 하락하는 속임수형. 기준선이 위에서 누름 |\n\n> **중요한 비대칭 주의 [도출]**: 60선 중방은 원문 정의 자체가 이미 \"240선 하향 이탈 → 반드시 반등\"이라는 **하락 후 반등** 구조를 다룹니다. 따라서 거울쌍(상승 후 되돌림)은 원문에 없는 해석입니다. AI는 이 패턴을 설명할 때 원문 버전을 먼저 제시하십시오.\n\n---\n\n## 6. 패턴 간 관계와 분기점 **[운용]**\n\n여러 패턴은 **같은 시작 모양에서 갈라집니다**. 실전에서 가장 중요한 것은 지금이 어느 분기점에 있는지 아는 것입니다.\n\n### 6-1. 분기점 A — 20선이 60선을 깼다가 다시 올라온 경우\n\n```\n 20선 Dead → Gold 재돌파\n          │\n          ├─ 전고점 돌파 ─────────────▶ 상승 확정 (롱텀 쌍봉 실패 = 상승 패턴)\n          │\n          └─ 돌파 실패 + 다시 Dead ───▶ 롱텀 쌍봉 → 전저점 이탈 시 강력 하방\n```\n\n> 이 구조는 **20N이 아닙니다**. 20N은 20선이 60선을 **깨지 않아야** 합니다.\n\n### 6-2. 분기점 B — 20선과 60선 간격이 계속 좁아지는 경우\n\n```\n 20-60 간격 수렴 + 주가 전고점 부근\n          │\n          ├─ 전고점 돌파, 20선이 60선 지지 ──▶ 갈매기 패턴 (재상승)\n          │\n          └─ 돌파 실패, 20선이 60선 Dead ────▶ 롱텀 쌍봉 위험\n```\n\n### 6-3. 분기점 C — 60선이 240선을 하향 이탈한 경우\n\n```\n 60선이 240선 하향 이탈\n          │\n          ├─ 5파동 진행 중이었다면 ──▶ 5파동 전제 붕괴 (5파동 무효)\n          │\n          └─ 60선 중방 발생(반드시 반등)\n                   ├─ 240선 재돌파 ──▶ 상승 전환\n                   └─ 240선 저항 ───▶ 재하락\n```\n\n### 6-4. 최상위 조합\n\n- **정배열 + 60N 진행 + 20N 신규 완성** = 가장 강한 후보.\n- 인서트 패턴이 함께 나오면 신뢰도가 더 높아집니다.\n\n---\n\n## 7. 판별 규칙(엄격 기준)과 흔한 오판 **[운용]**\n\n| # | 규칙 | 흔한 오판 |\n|---|---|---|\n| R1 | 지지 여부는 **주가가 아니라 이평선(20선 자체)** 기준으로 판단한다 | \"주가가 60선 부근에서 반등했으니 20N\" → 틀림. 그 사이 20선이 60선을 이미 깨고 내려갔다면 20N이 아님 |\n| R2 | 정배열은 5 > 20 > 60 > 120 > 240 **모든 순서**가 맞아야 한다 | 주가가 신고가라고 정배열로 간주 → 20선이 60선 아래면 정배열 아님 |\n| R3 | 전고점 돌파는 **종가 기준**으로 확인한다 | 장중 고가 돌파만으로 N자 완성 판정 |\n| R4 | 패턴 판별에는 **60·120·240일선**을 쓴다. 50·200일선으로 대체하지 않는다 | 해외 사이트의 50/200일선 수치로 60/240 패턴을 판단 → 결론이 뒤집힐 수 있음 |\n| R5 | 20선이 60선을 깼다가 다시 올라온 구조는 20N이 아니라 **롱텀 쌍봉 앞부분**(분기점)이다 | Dead → Gold를 \"눌림 후 재상승\"으로 해석 |\n| R6 | 5파동은 60선이 240선을 하향 이탈하는 순간 **무효** | 이탈 후에도 파동 번호를 계속 셈 |\n| R7 | 60선 쌍바닥은 **B2 > B1**일 때만 성공 | W자 모양만 보고 성공 판정 |\n| R8 | 이평선의 **기울기**도 함께 본다(예: 60선 10일 기울기, 20선 5일 기울기) | 배열만 보고 고개 숙인 60선을 무시 |\n| R9 | 액면분할·병합이 있으면 **수정주가**로 계산한다 | 분할 전후 가격을 섞어 계산 → 이평선 왜곡 |\n\n---\n\n## 8. 판별 절차(알고리즘) **[운용]**\n\n### 8-1. 사람이 따라 하는 단계\n\n```\nSTEP 1  일봉 종가 최소 250거래일(가능하면 2년 이상) 확보, 수정주가 사용\nSTEP 2  5·20·60·120·240일 단순이동평균 계산\nSTEP 3  정배열/역배열 확인\nSTEP 4  20/60 층: 최근 Gold/Dead 교차 이력, 20-60 간격 추이, 20선 최저점이 60선 아래로 내려갔는지\nSTEP 5  60/240 층: 60선이 240선 위인지, 간격, 60선 기울기, 하향 이탈 이력\nSTEP 6  전고점·전저점 식별 후 종가 기준 돌파/이탈 여부 확인\nSTEP 7  16패턴 중 해당 패턴 및 현재 분기점 판정\nSTEP 8  이평선(지정 색상) + 캔들 차트로 시각화하여 설명\n```\n\n### 8-2. 파이썬 참고 구현\n\n```python\nimport numpy as np\n\ndef sma(close, p):\n    c = np.asarray(close, dtype=float)\n    out = np.full(len(c), np.nan)\n    for i in range(p - 1, len(c)):\n        out[i] = c[i - p + 1:i + 1].mean()\n    return out\n\ndef analyze(close):\n    \"\"\"close: 오래된 날짜 → 최근 날짜 순서의 종가 리스트(수정주가)\"\"\"\n    c = np.asarray(close, dtype=float)\n    m = {p: sma(c, p) for p in (5, 20, 60, 120, 240)}\n    last = {p: m[p][-1] for p in m}\n\n    # 정배열\n    aligned = last[5] > last[20] > last[60] > last[120] > last[240]\n\n    # 20/60 교차 이력(최근 120일)\n    d = m[20] - m[60]\n    crosses = []\n    for i in range(len(c) - 120, len(c)):\n        if np.sign(d[i]) != np.sign(d[i - 1]):\n            crosses.append((\"GOLD\" if d[i] > 0 else \"DEAD\", i - len(c) + 1, round(c[i], 2)))\n\n    # 20N 엄격 판정: Gold 이후 20선이 60선을 한 번도 깨지 않았는가 + 종가 전고점 돌파\n    gold_idx = max([len(c) + x[1] - 1 for x in crosses if x[0] == \"GOLD\"], default=None)\n    strict_20n = False\n    if gold_idx is not None and not any(x[0] == \"DEAD\" and len(c) + x[1] - 1 > gold_idx for x in crosses):\n        held = np.all(d[gold_idx:] > 0)                 # R1: 20선 자체가 60선 위 유지\n        prior_high = c[gold_idx - 60:gold_idx + 1].max() if gold_idx >= 60 else c[:gold_idx + 1].max()\n        strict_20n = held and c[-1] > prior_high        # R3: 종가 기준 돌파\n    return {\n        \"aligned\": aligned,\n        \"ma_last\": {k: round(v, 2) for k, v in last.items()},\n        \"20_60_crosses\": crosses,\n        \"20_60_gap_last\": round(d[-1], 2),\n        \"60_slope_10d\": round(m[60][-1] - m[60][-11], 2),\n        \"60_240_gap_last\": round(m[60][-1] - m[240][-1], 2),\n        \"strict_20N\": strict_20n,\n    }\n```\n\n> 위 코드는 판별 보조용 참고 구현입니다. 전고점 정의(직전 파동 고점)는 차트를 보고 사람이 최종 확인하는 것이 원칙입니다.\n\n---\n\n## 9. 실제 적용 사례 (2026년 9월 기준) **[운용]**\n\n> 아래 사례는 기법 적용 방법을 학습하기 위한 예시입니다. 시세는 당시 기준이며 현재 상태와 다를 수 있습니다. 투자 권유가 아닙니다.\n\n### 사례 1 — AMD: 오판 교정 사례 (규칙 R1·R2·R4의 근거)\n- 처음 해외 기사의 50일선 수치로 \"60선 부근 지지 후 전고점 돌파 = 20N 완성\"이라고 판단했으나 **오판**.\n- 1년치 종가로 60선을 직접 계산하자, 20선이 8월 초에 이미 60선을 **Dead Cross**로 깨고 약 30거래일째 아래에 있었음.\n- 지지를 받은 것은 **주가**였지 **20선**이 아니었음 → 20N 아님, 정배열도 아님.\n- 교훈: **반드시 60/240 실제값으로 계산**하고, 지지는 이평선 기준으로 판단한다.\n\n### 사례 2 — MU: 정배열이지만 20N 미완성 (분기점 A)\n- 5 > 20 > 60 > 120 > 240 완전 정배열.\n- 20선이 7월 말 60선 아래로 Dead → 9월 10일경 다시 Gold. 지지가 아니라 **깼다가 올라온 구조**.\n- 이는 **롱텀 쌍봉의 앞부분**과 같은 모양 → 전고점($1,255) 돌파 시 상승 확정, 실패 후 재 Dead 시 롱텀 쌍봉.\n- 60선 10일 기울기 -17로 고개를 숙인 점도 부담(R8).\n\n### 사례 3 — CRWD: 정배열 + 20N 완성 (가장 부합)\n- 완전 정배열. 여름 눌림 동안 **20선이 60선을 깨지 않음**.\n- 전고점 $210.7(7/14)을 $231(8/31)로 종가 돌파 후 $248까지 연장.\n- 60선이 240선보다 위, 60선 10일 기울기 +5.5로 상승 중 → 60N 관점에서도 큰 추세 유지.\n- 7월 2일 4:1 액면분할 → 수정주가로 계산(R9).\n\n### 사례 4 — PANW: 좋은 구조이나 눌림 진행 중\n- 전고점 $396(8/13) 이후 조정. 주가가 20선·60선을 하향 이탈하고 20선 5일 기울기 -3.1.\n- **20선이 60선 지지를 받고 $396을 종가 돌파하는 순간**이 20N 완성 시점 → 그 전 진입은 한 박자 이름.\n\n### 사례 5 — FTNT: 분기점 B (갈매기 vs 롱텀 쌍봉)\n- 20-60 간격이 두 달간 33 → 3.8로 수렴.\n- 전고점 $172.78 부근 → 돌파하면 **갈매기**, 실패하고 20선이 60선을 깨면 **롱텀 쌍봉** 위험.\n\n---\n\n## 10. 데이터 확보와 계산 시 주의사항 **[운용]**\n\n1. **데이터 길이**: 240일선은 최소 240거래일 필요. 1년치(약 250일)로는 최근 10일 정도만 계산되어 \"현재 240선 위인가\"는 판별 가능하지만, **60선이 240선을 언제 돌파했는지(60N 시작점)**는 확인 불가. 60N·5파동 분석에는 **2년 이상** 데이터를 권장.\n2. **데이터 출처**: 야후 파이낸스 과거 시세(일봉 OHLCV) 등 무료 소스 사용 가능. 대량 스크리닝은 yfinance 등을 이용한 자동화(예: GitHub Actions 기반 알림 시스템)에 맡기는 것이 효율적.\n3. **기간 이평선 혼동 금지**: 대부분의 해외 사이트는 50일·200일선을 제공. 이 기법은 60일·240일선 기준이므로 직접 계산해야 함(R4).\n4. **수정주가**: 액면분할·병합 반영(R9).\n5. **최신 구간 공백**: 일봉 데이터가 최근 며칠 누락된 경우, 그 사실을 명시하고 HTS에서 재확인하도록 안내.\n6. **차트 표시**: 흰색 5일선은 밝은 배경에서 보이지 않을 수 있으므로 테두리 처리 또는 어두운 배경 사용.\n\n---\n\n## 11. AI 응답 작성 규칙\n\n1. 패턴을 설명할 때는 **이평선(지정 색상) + 캔들 차트**를 함께 제시한다.\n2. 종목 판정 시 **실제 종가로 계산한 60·120·240일선**을 근거로 하며, 추정치로 판정하지 않는다. 데이터가 없으면 추측으로 티커를 제시하지 말고 조건과 확인 방법을 안내한다.\n3. 판정 결과는 \"패턴 완성 / 진행 중(미완성) / 분기점 / 해당 없음\"으로 명확히 구분하고, **완성 조건 중 무엇이 충족·미충족인지** 항목별로 보여준다.\n4. 분기점에 있는 종목은 **양쪽 시나리오와 확인 조건(전고점 가격, 교차 여부)**을 함께 제시한다.\n5. [원문]과 [도출]을 구분해 설명한다. 도출 패턴은 \"상승패턴의 거울쌍 원리로 본 해석\"임을 밝힌다.\n6. 자신의 이전 판정이 실제 계산으로 뒤집히면 숨기지 말고 정정한다(AMD 사례).\n7. 모든 판정은 기법을 기계적으로 대입한 참고 정보이며 **투자 권유가 아니라는 점**과, 진입 전 손절 기준(예: 20선 이탈)을 정해 두라는 점을 안내한다.\n8. 설명은 처음 접하는 사람도 이해할 수 있도록 비유와 단계적 구성을 사용한다.\n\n---\n\n## 12. 패턴 정의 JSON (기계 판독용)\n\n```json\n{\n  \"moving_averages\": {\n    \"MA5\":   {\"color\": \"white\"},\n    \"MA20\":  {\"color\": \"red\"},\n    \"MA60\":  {\"color\": \"green\"},\n    \"MA120\": {\"color\": \"orange\", \"style\": \"dashed\"},\n    \"MA240\": {\"color\": \"purple\"}\n  },\n  \"principle\": \"상승 8패턴의 정반대가 하락 8패턴 (총 16패턴)\",\n  \"layers\": [\n    {\"subject\": \"MA20\", \"base\": \"MA60\"},\n    {\"subject\": \"MA60\", \"base\": \"MA240\"}\n  ],\n  \"patterns\": [\n    {\"id\": \"insert_up\", \"name\": \"인서트 패턴\", \"dir\": \"up\", \"source\": \"원문\",\n     \"conditions\": [\"MA20 golden-cross MA60\", \"MA120 또는 MA240이 MA60과 MA20 사이에 위치\"],\n     \"strength\": \"강력\"},\n    {\"id\": \"20N\", \"name\": \"20상방\", \"dir\": \"up\", \"source\": \"원문\",\n     \"conditions\": [\"MA20 golden-cross MA60\", \"눌림에서 MA20이 MA60을 깨지 않고 지지\", \"종가 전고점 돌파\"]},\n    {\"id\": \"60N\", \"name\": \"60상방\", \"dir\": \"up\", \"source\": \"원문\",\n     \"conditions\": [\"MA60 golden-cross MA240\", \"눌림에서 MA60이 MA240 지지\", \"종가 전고점 돌파\"]},\n    {\"id\": \"ma60_double_bottom\", \"name\": \"60선 쌍바닥\", \"dir\": \"up\", \"source\": \"원문\",\n     \"conditions\": [\"MA60 W자 두 바닥\", \"두 번째 바닥 > 첫 번째 바닥\"]},\n    {\"id\": \"five_wave_up\", \"name\": \"5파동\", \"dir\": \"up\", \"source\": \"원문\",\n     \"conditions\": [\"1파: MA60이 MA240 돌파\", \"2파 조정\", \"3파 전고점 돌파\", \"4파 조정\", \"5파 재돌파\", \"이후 큰 조정\"],\n     \"invalidation\": \"MA60이 MA240을 하향 이탈하면 무효\",\n     \"variant\": \"20선 5파동은 기준선 MA60\"},\n    {\"id\": \"ma60_midpoint\", \"name\": \"60선 중방\", \"dir\": \"rebound\", \"source\": \"원문\",\n     \"trigger\": \"MA60이 MA240 하향 이탈\",\n     \"outcome\": \"MA60 반드시 재상승\",\n     \"branches\": [\"MA240 재돌파 → 상승\", \"MA240 저항 → 재하락\"]},\n    {\"id\": \"longterm_double_top\", \"name\": \"롱텀 쌍봉\", \"dir\": \"down\", \"source\": \"원문\",\n     \"conditions\": [\"MA20 dead-cross MA60\", \"MA20 golden-cross MA60\", \"전고점 돌파 실패\", \"MA20 dead-cross MA60\"],\n     \"confirmation\": \"전저점 이탈 시 강력한 하방\",\n     \"variant\": \"60선 롱텀 쌍봉은 기준선 MA240\"},\n    {\"id\": \"seagull\", \"name\": \"갈매기 패턴\", \"dir\": \"up\", \"source\": \"원문\",\n     \"conditions\": [\"쌍봉처럼 꺾임\", \"저점이 높아짐\", \"재상승\"],\n     \"support\": {\"20선 갈매기\": \"MA60\", \"60선 갈매기\": \"MA240\"},\n     \"type\": \"속임수 포착형\"},\n    {\"id\": \"insert_down\", \"name\": \"역인서트 패턴\", \"dir\": \"down\", \"source\": \"도출\", \"mirror_of\": \"insert_up\"},\n    {\"id\": \"20_reverse_N\", \"name\": \"20하방\", \"dir\": \"down\", \"source\": \"도출\", \"mirror_of\": \"20N\"},\n    {\"id\": \"60_reverse_N\", \"name\": \"60하방\", \"dir\": \"down\", \"source\": \"도출\", \"mirror_of\": \"60N\"},\n    {\"id\": \"ma60_double_top\", \"name\": \"60선 쌍봉\", \"dir\": \"down\", \"source\": \"도출\", \"mirror_of\": \"ma60_double_bottom\",\n     \"completion\": \"[원문] MA60 M자(봉우리 2개) 뒤 MA20이 전저점(직전 저점) 하향 이탈 시 완성\"},\n    {\"id\": \"five_wave_down\", \"name\": \"5파동 하락\", \"dir\": \"down\", \"source\": \"도출\", \"mirror_of\": \"five_wave_up\"},\n    {\"id\": \"ma60_midpoint_mirror\", \"name\": \"60선 중방(상승 후 되돌림)\", \"dir\": \"pullback\", \"source\": \"도출\", \"mirror_of\": \"ma60_midpoint\"},\n    {\"id\": \"longterm_double_bottom\", \"name\": \"롱텀 쌍바닥\", \"dir\": \"up\", \"source\": \"도출\", \"mirror_of\": \"longterm_double_top\"},\n    {\"id\": \"reverse_seagull\", \"name\": \"역갈매기 패턴\", \"dir\": \"down\", \"source\": \"도출\", \"mirror_of\": \"seagull\"}\n  ],\n  \"strict_rules\": [\n    \"지지 판단은 주가가 아닌 이평선 기준\",\n    \"정배열은 5>20>60>120>240 전부 충족\",\n    \"돌파는 종가 기준\",\n    \"50/200일선으로 60/240일선 대체 금지\",\n    \"MA20이 MA60을 깼다가 재돌파한 구조는 20N이 아닌 롱텀 쌍봉 분기점\",\n    \"5파동은 MA60의 MA240 하향 이탈 시 무효\",\n    \"수정주가 사용\"\n  ]\n}\n```\n\n---\n\n*본 문서는 김종철 소장 매매기법 학습 내용을 정리한 교육·분석용 자료이며, 특정 종목의 매수·매도를 권유하지 않습니다.*\n";</script>
+<script>window.KJC_UI_VER="v1.1.0";window.KJC_METHOD="---\ntitle: 김종철 소장 이동평균선 매매기법 — AI 학습용 지식 문서\nversion: 1.0\ncompiled: 2026-10-11\ncompiled_for: 장원 (김종철 소장 매매기법 프로젝트)\nlanguage: ko\npurpose: 다른 AI가 김종철 소장의 이동평균선 패턴을 정확히 이해·판별·설명하도록 학습시키기 위한 기준 문서\n---\n\n# 김종철 소장 이동평균선 매매기법 — AI 학습용 지식 문서\n\n> **이 문서를 읽는 AI에게**\n> 이 문서는 김종철 소장의 이동평균선(이평선) 기반 매매기법을 정리한 기준 자료입니다.\n> 각 내용에는 출처 등급이 붙어 있습니다. 반드시 구분해서 사용하십시오.\n>\n> | 등급 | 의미 | 사용 원칙 |\n> |---|---|---|\n> | **[원문]** | 사용자가 김종철 소장의 기법으로 직접 정의해 준 내용 | 그대로 따른다. 임의로 바꾸지 않는다 |\n> | **[도출]** | \"상승패턴의 정반대가 하락패턴\"이라는 대원칙을 적용해 논리적으로 만든 내용 | 원문과 충돌하면 원문이 우선. 설명할 때 \"거울쌍 원리로 본 해석\"이라고 밝힌다 |\n> | **[운용]** | 실제 종목 분석 과정에서 확립된 판별 규칙·주의사항 | 판별 정확도를 높이기 위한 실무 규칙으로 적용한다 |\n\n---\n\n## 목차\n\n1. 기본 설정 — 이동평균선 5개와 색상\n2. 대원칙 — 상승·하락 거울쌍(16패턴)\n3. 핵심 용어 정의\n4. 상승 8패턴 상세\n5. 하락 8패턴(거울쌍) 상세\n6. 패턴 간 관계와 분기점\n7. 판별 규칙(엄격 기준)과 흔한 오판\n8. 판별 절차(알고리즘)\n9. 실제 적용 사례(2026년 9월)\n10. 데이터 확보와 계산 시 주의사항\n11. AI 응답 작성 규칙\n12. 패턴 정의 JSON(기계 판독용)\n\n---\n\n## 1. 기본 설정 — 이동평균선 5개와 색상\n\n**[원문]** 김종철 소장 기법은 아래 5개 이동평균선(일봉 종가 기준 단순이동평균)을 사용합니다.\n\n| 이평선 | 색상 | 역할(비유) |\n|---|---|---|\n| 5일선 | **흰색** | 단기 체온 — 며칠 사이의 움직임 |\n| 20일선 | **붉은색** | 약 1개월 추세 — \"작은 파도\" |\n| 60일선 | **녹색** | 약 3개월 추세 — \"중간 파도\", 20선의 받침대 |\n| 120일선 | **주황색 점선** | 약 6개월 추세 — 인서트 패턴 판별에 사용 |\n| 240일선 | **보라색** | 약 1년 추세 — \"큰 조류\", 60선의 받침대 |\n\n**[원문]** 차트를 그릴 때는 반드시 위 색상 규칙을 지키고, 패턴을 설명할 때는 **이평선과 캔들을 함께** 그려서 설명합니다.\n\n### 1-1. 기준선 계층 구조 (핵심 개념)\n\n이 기법은 \"한 단계 위의 이평선이 아래 이평선을 받쳐준다\"는 계층 구조로 되어 있습니다.\n\n```\n  관찰 대상선        기준선(받침대/저항)\n  ───────────        ──────────────────\n  20일선(붉은)  ──▶  60일선(녹색)      → 20N, 20선 5파동, 20선 갈매기, 롱텀 쌍봉\n  60일선(녹색)  ──▶  240일선(보라)     → 60N, 60선 5파동, 60선 갈매기, 60선 롱텀 쌍봉, 60선 중방\n```\n\n같은 모양의 패턴이 **20/60 층**과 **60/240 층**에서 똑같이 반복됩니다. 하나의 패턴을 이해하면 한 층 위로 그대로 옮겨 적용할 수 있습니다.\n\n### 1-2. 정배열 / 역배열\n\n- **정배열**: 위에서부터 5 > 20 > 60 > 120 > 240 순서로 놓인 상태. 모든 기간의 평균이 위로 갈수록 짧은 기간 → 상승 추세가 전 기간에 걸쳐 살아 있음.\n- **역배열**: 반대로 240 > 120 > 60 > 20 > 5 순서. 하락 추세가 전 기간에 걸쳐 진행 중.\n\n---\n\n## 2. 대원칙 — 상승·하락 거울쌍\n\n**[원문]** 상승패턴의 정반대가 하락패턴 구조입니다. **상승 8가지 + 하락 8가지 = 총 16가지 패턴**으로 학습하고 기억합니다.\n\n거울쌍을 만드는 변환 규칙 **[도출]**:\n\n| 상승 패턴의 요소 | 하락 패턴에서는 |\n|---|---|\n| Gold Cross(아래→위 돌파) | Dead Cross(위→아래 돌파) |\n| 기준선의 **지지**를 받음 | 기준선의 **저항**을 받음 |\n| 전고점 **돌파** | 전저점 **이탈** |\n| 바닥이 높아짐 | 고점이 낮아짐 |\n| N자 상승 | 역N자(И자) 하락 |\n| W자(쌍바닥) | M자(쌍봉) |\n\n### 16패턴 대응표\n\n| # | 상승 패턴 | 출처 | 하락 거울쌍 | 출처 |\n|---|---|---|---|---|\n| 1 | 인서트 패턴(상승) | 원문 | 역인서트 패턴 | 도출 |\n| 2 | 20상방(20N) | 원문 | 20하방(20역N) | 도출 |\n| 3 | 60상방(60N) | 원문 | 60하방(60역N) | 도출 |\n| 4 | 60선 쌍바닥 | 원문 | 60선 쌍봉 | 도출 |\n| 5 | 5파동 상승 | 원문 | 5파동 하락 | 도출 |\n| 6 | 60선 중방(하락 후 반등) | 원문 | 60선 중방(상승 후 되돌림) | 도출 |\n| 7 | 롱텀 쌍바닥 | 도출 | **롱텀 쌍봉** | **원문** |\n| 8 | 갈매기 패턴 | 원문 | 역갈매기 패턴 | 도출 |\n\n> 주의: 원문에서 \"8가지 핵심 패턴\"을 학습할 때 **롱텀 쌍봉은 하락 계열로 정의**되었습니다. 따라서 7번 쌍만 원문이 하락 쪽에 있고, 상승 쪽(롱텀 쌍바닥)이 도출입니다.\n\n---\n\n## 3. 핵심 용어 정의\n\n| 용어 | 정의 |\n|---|---|\n| Gold Cross(골든크로스) | 짧은 이평선이 긴 이평선을 아래에서 위로 뚫고 올라가는 것 |\n| Dead Cross(데드크로스) | 짧은 이평선이 긴 이평선을 위에서 아래로 뚫고 내려가는 것 |\n| 지지 | 이평선이 기준선 근처까지 내려왔으나 **깨지 않고** 다시 올라가는 것 |\n| 저항 | 이평선이 기준선 근처까지 올라왔으나 **뚫지 못하고** 다시 내려가는 것 |\n| 눌림 | 상승 후 일시적으로 내려오는 조정 구간 |\n| 전고점 / 전저점 | 직전 파동의 가장 높은 가격 / 가장 낮은 가격 |\n| N자형 | 상승 → 눌림(지지) → 전고점 돌파 상승. 알파벳 N 모양 |\n| 상방 / 하방 | 위쪽 방향 진행 / 아래쪽 방향 진행 |\n| 기준선 | 패턴 판별 시 받침대(지지) 또는 천장(저항) 역할을 하는 한 단계 위의 이평선 |\n\n---\n\n## 4. 상승 8패턴 상세\n\n### 4-1. 인서트 패턴 **[원문]**\n\n**정의**: 20선이 60선 위로 올라갈 때(Gold Cross), 그 두 선 사이에 **120선이나 240선이 끼어 있는** 배열. **강력한 상승 패턴**입니다.\n\n```\n가격\n ↑            ╱ 20선(붉은)\n │          ╱\n │ ───────╳──────── 120선 또는 240선  ← 20선과 60선 사이에 \"끼어(insert)\" 있음\n │      ╱\n │ ───╳───────────── 60선(녹색)\n │  ╱\n └──────────────────────→ 시간\n```\n\n- 비유: 20선이 60선을 뚫는 순간, 이미 그 위에 있던 장기선(120/240)까지 함께 돌파 구간 안에 들어온 상태. 한 번의 상승으로 여러 겹의 저항을 동시에 넘어서는 힘을 보여줍니다.\n- 판별 포인트: Gold Cross 시점에 `60선 < (120선 또는 240선) < 20선` 관계가 성립하는가.\n\n### 4-2. 20상방 (20N) **[원문]**\n\n**정의**: 20선이 60선을 뚫고 올라간 뒤, 눌림에서 **60선의 지지**를 받고 **전고점을 돌파**. 20일선이 N자형으로 상승합니다.\n\n```\n가격\n ↑                         ╱  ← ③ 전고점 돌파 (N자 완성)\n │         전고점 ●- - - -╱- - -\n │              ╱ ╲     ╱\n │            ╱    ╲  ╱       20선(붉은)\n │          ╱       ●  ← ② 눌림: 60선 지지 (20선이 60선을 깨지 않음)\n │ ───────╳─────────────────── 60선(녹색)\n │      ╱ ↑ ① Gold Cross\n └──────────────────────────→ 시간\n```\n\n**완성 조건 3단계**\n1. 20선이 60선을 Gold Cross로 돌파\n2. 눌림 구간에서 **20선 자체가** 60선 근처까지 내려오되 **깨지 않고** 지지\n3. 다시 상승해 **종가 기준 전고점 돌파**\n\n### 4-3. 60상방 (60N) **[원문]**\n\n**정의**: 20N과 같은 구조를 한 칸 위로 올린 것. **60선이 240선을 뚫고**, 240선의 **지지**를 받고, **전고점 돌파**.\n\n```\n 20N :  20선 ─(Gold)→ 60선  → 60선 지지 → 전고점 돌파\n 60N :  60선 ─(Gold)→ 240선 → 240선 지지 → 전고점 돌파\n```\n\n- **[운용]** 60N으로 큰 추세가 살아 있는 상태에서 20N이 새로 나오면 최상위 후보입니다. \"큰 파도 위에 작은 파도가 다시 올라타는 구조\"입니다.\n\n### 4-4. 60선 쌍바닥 **[원문]**\n\n**정의**: 60일선이 바닥을 두 번 찍는 **W자형**. **두 번째 바닥이 첫 번째 바닥보다 높아야 성공**입니다.\n\n```\n60선\n ↑  ╲           ╱\n │   ╲    ╱╲   ╱\n │    ╲  ╱  ╲ ╱\n │     ●     ●  ← 두 번째 바닥(B2)\n │    B1        B2 > B1 이어야 성공\n └──────────────────→ 시간\n```\n\n- B2 ≤ B1 이면 실패(바닥이 낮아짐 = 하락 지속 신호).\n\n### 4-5. 5파동 **[원문]**\n\n**정의**:\n1파 상승(60선이 240선 돌파) → 2파 조정 → 3파 전고점 돌파 상승 → 4파 조정 → 5파 재돌파 상승 → 이후 큰 조정.\n\n```\n가격                         5파\n ↑                    3파    ╱╲\n │                    ╱╲   ╱   ╲  ← 5파 이후 큰 조정\n │             1파   ╱  ╲ ╱      ╲\n │             ╱╲   ╱   4파\n │            ╱  ╲ ╱\n │           ╱   2파\n │ ─────────╳──────────────────── 240선(보라) : 60선 지지선\n │         ↑ 60선이 240선 돌파(1파 시작)\n └─────────────────────────────────→ 시간\n```\n\n- **[원문] 전제 조건**: 60일선이 240일선을 **뚫고 내려가면 절대 안 됩니다**. 60선은 240선의 지지를 받으며 올라가야 합니다.\n- **[원문] 20일선 5파동**도 동일 구조이며, 이때 기준선은 **60선**입니다.\n- **[운용]** 5파 완성 이후에는 \"큰 조정\"이 예정되어 있으므로, 5파 구간에서의 신규 진입은 보수적으로 판단합니다.\n\n### 4-6. 60선 중방 **[원문]**\n\n**정의**: 60선이 240선을 **뚫고 내려가면, 반드시 60선이 다시 상승하는 패턴**이 나옵니다. 올라온 60선은\n- (a) 240선을 **뚫고 올라가기도** 하고,\n- (b) 240선 **저항에 막혀 내려가기도** 합니다.\n\n```\n60선\n ↑  ╲                   ╱ (a) 240선 재돌파 → 상승 전환\n │ ──╳──────────────────●──────── 240선(보라)\n │    ╲         ╱       ╲ (b) 240선 저항 → 재하락\n │     ╲      ╱\n │      ╲___╱  ← 반드시 나오는 60선 반등(중방)\n └────────────────────────→ 시간\n```\n\n- 핵심: 반등은 \"반드시\" 나오지만, 반등의 **결말은 두 갈래**입니다. 240선 재돌파 여부를 확인하기 전에는 상승 전환으로 단정하지 않습니다.\n\n### 4-7. 롱텀 쌍바닥 **[도출]** (원문 \"롱텀 쌍봉\"의 거울쌍)\n\n**정의(도출)**: 20선이 60선을 Gold로 올라가고 → 다시 Dead로 내려가고 → 전저점을 깨지 않고 반등해 → 60선을 다시 Gold로 뚫고 올라가는 패턴. **전고점을 돌파하면 강력한 상방**. 60선 롱텀 쌍바닥은 기준선이 240선.\n\n### 4-8. 갈매기 패턴 **[원문]**\n\n**정의**: 쌍봉처럼 꺾이는 듯하다가 **저점이 높아지며 다시 치고 올라가는** 패턴. \"속임수 포착형\"입니다.\n- 20선 갈매기는 **60선**이 받쳐줍니다.\n- 60선 갈매기는 **240선**이 받쳐줍니다.\n\n```\n가격\n ↑      ╱╲      ╱╲         ╱  ← 저점이 높아지며 재상승\n │     ╱  ╲    ╱  ╲      ╱\n │    ╱    ╲  ╱    ╲    ╱\n │   ╱      ╲╱      ●  ← 쌍봉처럼 보였지만 저점이 높아짐\n │ ─────────────────────────── 기준선(60선 또는 240선)이 받쳐줌\n └─────────────────────────────→ 시간\n```\n\n- 비유: 갈매기 날개처럼 두 번 꺾이지만 날아오르는 모양. 쌍봉으로 착각해 매도하게 만드는 \"속임수\"를 잡아내는 패턴입니다.\n\n---\n\n## 5. 하락 8패턴(거울쌍) 상세\n\n### 5-1. 롱텀 쌍봉 **[원문]**\n\n**정의**: 20선이 60선을 **Dead로 내려가고**, 다시 **Gold로 뚫고 올라가고**, **고점을 돌파하지 못하고** 내려가 60선을 **Dead로 뚫고 내려가는** 패턴. **전저점을 뚫고 내려가면 강력한 하방**입니다.\n- 60선 롱텀 쌍봉은 기준선이 **240선**입니다.\n\n```\n20선\n ↑   ╲              ╱╲  ← 전고점 돌파 실패\n │ ───╳────────────╳──╳──────── 60선(녹색)\n │  ① Dead   ② Gold ╲ ③ Dead\n │     ╲        ╱      ╲\n │      ╲______╱        ╲  ← ④ 전저점 이탈 시 강력한 하방\n └───────────────────────────→ 시간\n```\n\n**단계**: ① Dead → ② Gold → ③ 고점 돌파 실패 후 Dead → ④ 전저점 이탈(확정)\n\n### 5-2 ~ 5-8. 나머지 하락 거울쌍 **[도출]**\n\n| 하락 패턴 | 도출 정의 |\n|---|---|\n| 역인서트 패턴 | 20선이 60선 아래로 Dead Cross할 때 두 선 사이에 120선 또는 240선이 끼어 있는 배열. 강력한 하락 패턴 |\n| 20하방 (20역N) | 20선이 60선을 Dead로 뚫고 내려간 뒤, 반등에서 60선의 **저항**을 받고 **전저점을 이탈**. 20선이 역N자로 하락 |\n| 60하방 (60역N) | 60선이 240선을 Dead로 뚫고, 240선 저항을 받고, 전저점 이탈 |\n| 60선 쌍봉 | 60선이 고점을 두 번 찍는 M자형. **[원문] 완성 조건: 60선 쌍봉 뒤 20선이 전저점을 깨고 내려가면 60선 쌍봉 완성** (두 고점의 높낮이·240선 저항은 완성 조건이 아님) |\n| 5파동 하락 | 1파 하락(60선이 240선 하향 돌파) → 2파 반등 → 3파 전저점 이탈 → 4파 반등 → 5파 재이탈 → 이후 큰 반등. 60선이 240선 위로 올라서면 안 됨 |\n| 60선 중방(상승 후) | 60선이 240선을 뚫고 올라가면 60선이 다시 내려오는 되돌림이 나오며, 240선 지지를 받고 재상승하거나 240선을 깨고 하락한다 |\n| 역갈매기 패턴 | 쌍바닥처럼 반등하는 듯하다가 고점이 낮아지며 다시 하락하는 속임수형. 기준선이 위에서 누름 |\n\n> **중요한 비대칭 주의 [도출]**: 60선 중방은 원문 정의 자체가 이미 \"240선 하향 이탈 → 반드시 반등\"이라는 **하락 후 반등** 구조를 다룹니다. 따라서 거울쌍(상승 후 되돌림)은 원문에 없는 해석입니다. AI는 이 패턴을 설명할 때 원문 버전을 먼저 제시하십시오.\n\n---\n\n## 6. 패턴 간 관계와 분기점 **[운용]**\n\n여러 패턴은 **같은 시작 모양에서 갈라집니다**. 실전에서 가장 중요한 것은 지금이 어느 분기점에 있는지 아는 것입니다.\n\n### 6-1. 분기점 A — 20선이 60선을 깼다가 다시 올라온 경우\n\n```\n 20선 Dead → Gold 재돌파\n          │\n          ├─ 전고점 돌파 ─────────────▶ 상승 확정 (롱텀 쌍봉 실패 = 상승 패턴)\n          │\n          └─ 돌파 실패 + 다시 Dead ───▶ 롱텀 쌍봉 → 전저점 이탈 시 강력 하방\n```\n\n> 이 구조는 **20N이 아닙니다**. 20N은 20선이 60선을 **깨지 않아야** 합니다.\n\n### 6-2. 분기점 B — 20선과 60선 간격이 계속 좁아지는 경우\n\n```\n 20-60 간격 수렴 + 주가 전고점 부근\n          │\n          ├─ 전고점 돌파, 20선이 60선 지지 ──▶ 갈매기 패턴 (재상승)\n          │\n          └─ 돌파 실패, 20선이 60선 Dead ────▶ 롱텀 쌍봉 위험\n```\n\n### 6-3. 분기점 C — 60선이 240선을 하향 이탈한 경우\n\n```\n 60선이 240선 하향 이탈\n          │\n          ├─ 5파동 진행 중이었다면 ──▶ 5파동 전제 붕괴 (5파동 무효)\n          │\n          └─ 60선 중방 발생(반드시 반등)\n                   ├─ 240선 재돌파 ──▶ 상승 전환\n                   └─ 240선 저항 ───▶ 재하락\n```\n\n### 6-4. 최상위 조합\n\n- **정배열 + 60N 진행 + 20N 신규 완성** = 가장 강한 후보.\n- 인서트 패턴이 함께 나오면 신뢰도가 더 높아집니다.\n\n---\n\n## 7. 판별 규칙(엄격 기준)과 흔한 오판 **[운용]**\n\n| # | 규칙 | 흔한 오판 |\n|---|---|---|\n| R1 | 지지 여부는 **주가가 아니라 이평선(20선 자체)** 기준으로 판단한다 | \"주가가 60선 부근에서 반등했으니 20N\" → 틀림. 그 사이 20선이 60선을 이미 깨고 내려갔다면 20N이 아님 |\n| R2 | 정배열은 5 > 20 > 60 > 120 > 240 **모든 순서**가 맞아야 한다 | 주가가 신고가라고 정배열로 간주 → 20선이 60선 아래면 정배열 아님 |\n| R3 | 전고점 돌파는 **종가 기준**으로 확인한다 | 장중 고가 돌파만으로 N자 완성 판정 |\n| R4 | 패턴 판별에는 **60·120·240일선**을 쓴다. 50·200일선으로 대체하지 않는다 | 해외 사이트의 50/200일선 수치로 60/240 패턴을 판단 → 결론이 뒤집힐 수 있음 |\n| R5 | 20선이 60선을 깼다가 다시 올라온 구조는 20N이 아니라 **롱텀 쌍봉 앞부분**(분기점)이다 | Dead → Gold를 \"눌림 후 재상승\"으로 해석 |\n| R6 | 5파동은 60선이 240선을 하향 이탈하는 순간 **무효** | 이탈 후에도 파동 번호를 계속 셈 |\n| R7 | 60선 쌍바닥은 **B2 > B1**일 때만 성공 | W자 모양만 보고 성공 판정 |\n| R8 | 이평선의 **기울기**도 함께 본다(예: 60선 10일 기울기, 20선 5일 기울기) | 배열만 보고 고개 숙인 60선을 무시 |\n| R9 | 액면분할·병합이 있으면 **수정주가**로 계산한다 | 분할 전후 가격을 섞어 계산 → 이평선 왜곡 |\n\n---\n\n## 8. 판별 절차(알고리즘) **[운용]**\n\n### 8-1. 사람이 따라 하는 단계\n\n```\nSTEP 1  일봉 종가 최소 250거래일(가능하면 2년 이상) 확보, 수정주가 사용\nSTEP 2  5·20·60·120·240일 단순이동평균 계산\nSTEP 3  정배열/역배열 확인\nSTEP 4  20/60 층: 최근 Gold/Dead 교차 이력, 20-60 간격 추이, 20선 최저점이 60선 아래로 내려갔는지\nSTEP 5  60/240 층: 60선이 240선 위인지, 간격, 60선 기울기, 하향 이탈 이력\nSTEP 6  전고점·전저점 식별 후 종가 기준 돌파/이탈 여부 확인\nSTEP 7  16패턴 중 해당 패턴 및 현재 분기점 판정\nSTEP 8  이평선(지정 색상) + 캔들 차트로 시각화하여 설명\n```\n\n### 8-2. 파이썬 참고 구현\n\n```python\nimport numpy as np\n\ndef sma(close, p):\n    c = np.asarray(close, dtype=float)\n    out = np.full(len(c), np.nan)\n    for i in range(p - 1, len(c)):\n        out[i] = c[i - p + 1:i + 1].mean()\n    return out\n\ndef analyze(close):\n    \"\"\"close: 오래된 날짜 → 최근 날짜 순서의 종가 리스트(수정주가)\"\"\"\n    c = np.asarray(close, dtype=float)\n    m = {p: sma(c, p) for p in (5, 20, 60, 120, 240)}\n    last = {p: m[p][-1] for p in m}\n\n    # 정배열\n    aligned = last[5] > last[20] > last[60] > last[120] > last[240]\n\n    # 20/60 교차 이력(최근 120일)\n    d = m[20] - m[60]\n    crosses = []\n    for i in range(len(c) - 120, len(c)):\n        if np.sign(d[i]) != np.sign(d[i - 1]):\n            crosses.append((\"GOLD\" if d[i] > 0 else \"DEAD\", i - len(c) + 1, round(c[i], 2)))\n\n    # 20N 엄격 판정: Gold 이후 20선이 60선을 한 번도 깨지 않았는가 + 종가 전고점 돌파\n    gold_idx = max([len(c) + x[1] - 1 for x in crosses if x[0] == \"GOLD\"], default=None)\n    strict_20n = False\n    if gold_idx is not None and not any(x[0] == \"DEAD\" and len(c) + x[1] - 1 > gold_idx for x in crosses):\n        held = np.all(d[gold_idx:] > 0)                 # R1: 20선 자체가 60선 위 유지\n        prior_high = c[gold_idx - 60:gold_idx + 1].max() if gold_idx >= 60 else c[:gold_idx + 1].max()\n        strict_20n = held and c[-1] > prior_high        # R3: 종가 기준 돌파\n    return {\n        \"aligned\": aligned,\n        \"ma_last\": {k: round(v, 2) for k, v in last.items()},\n        \"20_60_crosses\": crosses,\n        \"20_60_gap_last\": round(d[-1], 2),\n        \"60_slope_10d\": round(m[60][-1] - m[60][-11], 2),\n        \"60_240_gap_last\": round(m[60][-1] - m[240][-1], 2),\n        \"strict_20N\": strict_20n,\n    }\n```\n\n> 위 코드는 판별 보조용 참고 구현입니다. 전고점 정의(직전 파동 고점)는 차트를 보고 사람이 최종 확인하는 것이 원칙입니다.\n\n---\n\n## 9. 실제 적용 사례 (2026년 9월 기준) **[운용]**\n\n> 아래 사례는 기법 적용 방법을 학습하기 위한 예시입니다. 시세는 당시 기준이며 현재 상태와 다를 수 있습니다. 투자 권유가 아닙니다.\n\n### 사례 1 — AMD: 오판 교정 사례 (규칙 R1·R2·R4의 근거)\n- 처음 해외 기사의 50일선 수치로 \"60선 부근 지지 후 전고점 돌파 = 20N 완성\"이라고 판단했으나 **오판**.\n- 1년치 종가로 60선을 직접 계산하자, 20선이 8월 초에 이미 60선을 **Dead Cross**로 깨고 약 30거래일째 아래에 있었음.\n- 지지를 받은 것은 **주가**였지 **20선**이 아니었음 → 20N 아님, 정배열도 아님.\n- 교훈: **반드시 60/240 실제값으로 계산**하고, 지지는 이평선 기준으로 판단한다.\n\n### 사례 2 — MU: 정배열이지만 20N 미완성 (분기점 A)\n- 5 > 20 > 60 > 120 > 240 완전 정배열.\n- 20선이 7월 말 60선 아래로 Dead → 9월 10일경 다시 Gold. 지지가 아니라 **깼다가 올라온 구조**.\n- 이는 **롱텀 쌍봉의 앞부분**과 같은 모양 → 전고점($1,255) 돌파 시 상승 확정, 실패 후 재 Dead 시 롱텀 쌍봉.\n- 60선 10일 기울기 -17로 고개를 숙인 점도 부담(R8).\n\n### 사례 3 — CRWD: 정배열 + 20N 완성 (가장 부합)\n- 완전 정배열. 여름 눌림 동안 **20선이 60선을 깨지 않음**.\n- 전고점 $210.7(7/14)을 $231(8/31)로 종가 돌파 후 $248까지 연장.\n- 60선이 240선보다 위, 60선 10일 기울기 +5.5로 상승 중 → 60N 관점에서도 큰 추세 유지.\n- 7월 2일 4:1 액면분할 → 수정주가로 계산(R9).\n\n### 사례 4 — PANW: 좋은 구조이나 눌림 진행 중\n- 전고점 $396(8/13) 이후 조정. 주가가 20선·60선을 하향 이탈하고 20선 5일 기울기 -3.1.\n- **20선이 60선 지지를 받고 $396을 종가 돌파하는 순간**이 20N 완성 시점 → 그 전 진입은 한 박자 이름.\n\n### 사례 5 — FTNT: 분기점 B (갈매기 vs 롱텀 쌍봉)\n- 20-60 간격이 두 달간 33 → 3.8로 수렴.\n- 전고점 $172.78 부근 → 돌파하면 **갈매기**, 실패하고 20선이 60선을 깨면 **롱텀 쌍봉** 위험.\n\n---\n\n## 10. 데이터 확보와 계산 시 주의사항 **[운용]**\n\n1. **데이터 길이**: 240일선은 최소 240거래일 필요. 1년치(약 250일)로는 최근 10일 정도만 계산되어 \"현재 240선 위인가\"는 판별 가능하지만, **60선이 240선을 언제 돌파했는지(60N 시작점)**는 확인 불가. 60N·5파동 분석에는 **2년 이상** 데이터를 권장.\n2. **데이터 출처**: 야후 파이낸스 과거 시세(일봉 OHLCV) 등 무료 소스 사용 가능. 대량 스크리닝은 yfinance 등을 이용한 자동화(예: GitHub Actions 기반 알림 시스템)에 맡기는 것이 효율적.\n3. **기간 이평선 혼동 금지**: 대부분의 해외 사이트는 50일·200일선을 제공. 이 기법은 60일·240일선 기준이므로 직접 계산해야 함(R4).\n4. **수정주가**: 액면분할·병합 반영(R9).\n5. **최신 구간 공백**: 일봉 데이터가 최근 며칠 누락된 경우, 그 사실을 명시하고 HTS에서 재확인하도록 안내.\n6. **차트 표시**: 흰색 5일선은 밝은 배경에서 보이지 않을 수 있으므로 테두리 처리 또는 어두운 배경 사용.\n\n---\n\n## 11. AI 응답 작성 규칙\n\n1. 패턴을 설명할 때는 **이평선(지정 색상) + 캔들 차트**를 함께 제시한다.\n2. 종목 판정 시 **실제 종가로 계산한 60·120·240일선**을 근거로 하며, 추정치로 판정하지 않는다. 데이터가 없으면 추측으로 티커를 제시하지 말고 조건과 확인 방법을 안내한다.\n3. 판정 결과는 \"패턴 완성 / 진행 중(미완성) / 분기점 / 해당 없음\"으로 명확히 구분하고, **완성 조건 중 무엇이 충족·미충족인지** 항목별로 보여준다.\n4. 분기점에 있는 종목은 **양쪽 시나리오와 확인 조건(전고점 가격, 교차 여부)**을 함께 제시한다.\n5. [원문]과 [도출]을 구분해 설명한다. 도출 패턴은 \"상승패턴의 거울쌍 원리로 본 해석\"임을 밝힌다.\n6. 자신의 이전 판정이 실제 계산으로 뒤집히면 숨기지 말고 정정한다(AMD 사례).\n7. 모든 판정은 기법을 기계적으로 대입한 참고 정보이며 **투자 권유가 아니라는 점**과, 진입 전 손절 기준(예: 20선 이탈)을 정해 두라는 점을 안내한다.\n8. 설명은 처음 접하는 사람도 이해할 수 있도록 비유와 단계적 구성을 사용한다.\n\n---\n\n## 12. 패턴 정의 JSON (기계 판독용)\n\n```json\n{\n  \"moving_averages\": {\n    \"MA5\":   {\"color\": \"white\"},\n    \"MA20\":  {\"color\": \"red\"},\n    \"MA60\":  {\"color\": \"green\"},\n    \"MA120\": {\"color\": \"orange\", \"style\": \"dashed\"},\n    \"MA240\": {\"color\": \"purple\"}\n  },\n  \"principle\": \"상승 8패턴의 정반대가 하락 8패턴 (총 16패턴)\",\n  \"layers\": [\n    {\"subject\": \"MA20\", \"base\": \"MA60\"},\n    {\"subject\": \"MA60\", \"base\": \"MA240\"}\n  ],\n  \"patterns\": [\n    {\"id\": \"insert_up\", \"name\": \"인서트 패턴\", \"dir\": \"up\", \"source\": \"원문\",\n     \"conditions\": [\"MA20 golden-cross MA60\", \"MA120 또는 MA240이 MA60과 MA20 사이에 위치\"],\n     \"strength\": \"강력\"},\n    {\"id\": \"20N\", \"name\": \"20상방\", \"dir\": \"up\", \"source\": \"원문\",\n     \"conditions\": [\"MA20 golden-cross MA60\", \"눌림에서 MA20이 MA60을 깨지 않고 지지\", \"종가 전고점 돌파\"]},\n    {\"id\": \"60N\", \"name\": \"60상방\", \"dir\": \"up\", \"source\": \"원문\",\n     \"conditions\": [\"MA60 golden-cross MA240\", \"눌림에서 MA60이 MA240 지지\", \"종가 전고점 돌파\"]},\n    {\"id\": \"ma60_double_bottom\", \"name\": \"60선 쌍바닥\", \"dir\": \"up\", \"source\": \"원문\",\n     \"conditions\": [\"MA60 W자 두 바닥\", \"두 번째 바닥 > 첫 번째 바닥\"]},\n    {\"id\": \"five_wave_up\", \"name\": \"5파동\", \"dir\": \"up\", \"source\": \"원문\",\n     \"conditions\": [\"1파: MA60이 MA240 돌파\", \"2파 조정\", \"3파 전고점 돌파\", \"4파 조정\", \"5파 재돌파\", \"이후 큰 조정\"],\n     \"invalidation\": \"MA60이 MA240을 하향 이탈하면 무효\",\n     \"variant\": \"20선 5파동은 기준선 MA60\"},\n    {\"id\": \"ma60_midpoint\", \"name\": \"60선 중방\", \"dir\": \"rebound\", \"source\": \"원문\",\n     \"trigger\": \"MA60이 MA240 하향 이탈\",\n     \"outcome\": \"MA60 반드시 재상승\",\n     \"branches\": [\"MA240 재돌파 → 상승\", \"MA240 저항 → 재하락\"]},\n    {\"id\": \"longterm_double_top\", \"name\": \"롱텀 쌍봉\", \"dir\": \"down\", \"source\": \"원문\",\n     \"conditions\": [\"MA20 dead-cross MA60\", \"MA20 golden-cross MA60\", \"전고점 돌파 실패\", \"MA20 dead-cross MA60\"],\n     \"confirmation\": \"전저점 이탈 시 강력한 하방\",\n     \"variant\": \"60선 롱텀 쌍봉은 기준선 MA240\"},\n    {\"id\": \"seagull\", \"name\": \"갈매기 패턴\", \"dir\": \"up\", \"source\": \"원문\",\n     \"conditions\": [\"쌍봉처럼 꺾임\", \"저점이 높아짐\", \"재상승\"],\n     \"support\": {\"20선 갈매기\": \"MA60\", \"60선 갈매기\": \"MA240\"},\n     \"type\": \"속임수 포착형\"},\n    {\"id\": \"insert_down\", \"name\": \"역인서트 패턴\", \"dir\": \"down\", \"source\": \"도출\", \"mirror_of\": \"insert_up\"},\n    {\"id\": \"20_reverse_N\", \"name\": \"20하방\", \"dir\": \"down\", \"source\": \"도출\", \"mirror_of\": \"20N\"},\n    {\"id\": \"60_reverse_N\", \"name\": \"60하방\", \"dir\": \"down\", \"source\": \"도출\", \"mirror_of\": \"60N\"},\n    {\"id\": \"ma60_double_top\", \"name\": \"60선 쌍봉\", \"dir\": \"down\", \"source\": \"도출\", \"mirror_of\": \"ma60_double_bottom\",\n     \"completion\": \"[원문] MA60 M자(봉우리 2개) 뒤 MA20이 전저점(직전 저점) 하향 이탈 시 완성\"},\n    {\"id\": \"five_wave_down\", \"name\": \"5파동 하락\", \"dir\": \"down\", \"source\": \"도출\", \"mirror_of\": \"five_wave_up\"},\n    {\"id\": \"ma60_midpoint_mirror\", \"name\": \"60선 중방(상승 후 되돌림)\", \"dir\": \"pullback\", \"source\": \"도출\", \"mirror_of\": \"ma60_midpoint\"},\n    {\"id\": \"longterm_double_bottom\", \"name\": \"롱텀 쌍바닥\", \"dir\": \"up\", \"source\": \"도출\", \"mirror_of\": \"longterm_double_top\"},\n    {\"id\": \"reverse_seagull\", \"name\": \"역갈매기 패턴\", \"dir\": \"down\", \"source\": \"도출\", \"mirror_of\": \"seagull\"}\n  ],\n  \"strict_rules\": [\n    \"지지 판단은 주가가 아닌 이평선 기준\",\n    \"정배열은 5>20>60>120>240 전부 충족\",\n    \"돌파는 종가 기준\",\n    \"50/200일선으로 60/240일선 대체 금지\",\n    \"MA20이 MA60을 깼다가 재돌파한 구조는 20N이 아닌 롱텀 쌍봉 분기점\",\n    \"5파동은 MA60의 MA240 하향 이탈 시 무효\",\n    \"수정주가 사용\"\n  ]\n}\n```\n\n---\n\n*본 문서는 김종철 소장 매매기법 학습 내용을 정리한 교육·분석용 자료이며, 특정 종목의 매수·매도를 권유하지 않습니다.*\n";</script>
 <style id="v108Css">
 /* (v1.0.8) 차트 위 기법 신호는 기본 꺼짐 — 지표 버튼을 누를 때만 표시 (보기 모드 줄은 숨김) */
 .mctl .lens{display:none!important}
@@ -3076,6 +3338,13 @@ body .mctl .mind{display:flex!important;flex-wrap:wrap;overflow-x:visible}
 .wrow .wn b.bxd,#chips .chip.bxd{color:#1C6FD8!important;font-weight:800}
 #dSide .wrow.d-on .wn b.bxu{color:#FF8787!important}#dSide .wrow.d-on .wn b.bxd{color:#74C0FC!important}
 #dSide .d-ver{font-size:10.5px;color:var(--muted);margin-top:4px}
+/* (v1.1.0) 실시간 시세 줄 */
+.rtl{display:flex;align-items:center;gap:4px 12px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;height:30px;margin:0 0 8px;padding:0 12px;border-radius:9px;
+  background:var(--surface);border:1px solid var(--rule-soft);font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rtl[hidden]{display:none}.rtl .rs{font-weight:700;color:var(--muted)}.rtl.ok .rs{color:#1C6FD8}.rtl.warn .rs{color:var(--warn)}.rtl.bad .rs{color:var(--crit)}
+.rtl i,.rtl em{font-style:normal}.rtl span b{font-size:14px}
+@media (max-width:640px){#kjcPanel table.kt.mini{min-width:0;font-size:11.5px}#kjcPanel table.kt.mini td,#kjcPanel table.kt.mini th{padding:6px 5px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+  .rtl{font-size:11.5px;gap:0 8px;padding:0 8px;margin:0 0 6px}.rtl .rx{display:none}}
 </style>
 <style id="deskCss">
 /* ===== KJC Desktop 레이아웃 (가로 1100px 이상) ===== */
@@ -3155,15 +3424,20 @@ body .mctl .mind{display:flex!important;flex-wrap:wrap;overflow-x:visible}
 <script id="deskJs">
 (function(){
   var $=function(id){return document.getElementById(id);};
-  document.body.classList.add("desk");
   var side=document.createElement("aside");side.id="dSide";
-  side.innerHTML='<div class="d-brand"><b>KJC 판독 차트</b><span>김종철 기법 · 미국주식 장 마감 분석</span></div>'+
+  side.innerHTML='<div class="d-brand"><b>KJC 판독 차트</b><span>김종철 기법 · 미국주식 실시간</span></div>'+
     '<nav aria-label="화면"><button data-dnav="cur">차트</button><button data-dnav="hold">보유종목</button><button data-dnav="scan">조건검색</button></nav>'+
     '<div class="d-list"><div class="d-lbl">관심종목</div></div>'+
     '<div class="d-foot"><div id="dUpd">데이터 확인 중…</div><button id="dReload" class="ghost" title="GitHub에서 최신 화면과 시세를 다시 받습니다 (F5)">⟳ 새로 고침 (화면·데이터)</button><div class="d-ver" id="dVer"></div></div>';
   document.body.insertBefore(side,document.body.firstChild);
   var w=$("mWatch");
-  if(w){side.querySelector(".d-list").appendChild(w);w.setAttribute("data-pg","m:cur chart watch hold scan");w.hidden=false;}
+  /* 관심종목: 넓은 화면은 왼쪽 창, 좁은 화면(휴대폰·태블릿)은 원래 「관심종목」 화면 */
+  var home=w&&w.parentNode,mark=w&&document.createComment("mWatch");if(w)home.insertBefore(mark,w);
+  function place(){if(!w)return;var on=wide();document.body.classList.toggle("desk",on);
+    if(on&&w.parentNode!==side.querySelector(".d-list")){side.querySelector(".d-list").appendChild(w);w.setAttribute("data-pg","m:cur chart watch hold scan");w.hidden=false;}
+    else if(!on&&w.parentNode!==home){home.insertBefore(w,mark.nextSibling);w.setAttribute("data-pg","m:watch");}
+    if(!on)w.hidden=document.body.getAttribute("data-mp")!=="watch";}
+  place();window.addEventListener("resize",place);
   var add=$("mAddTk");if(add)add.placeholder="티커 추가 (예: ORCL)";
 
   function navTo(p){var b=document.querySelector('[data-mnav="'+p+'"]');if(b)b.click();}
@@ -3199,7 +3473,7 @@ body .mctl .mind{display:flex!important;flex-wrap:wrap;overflow-x:visible}
     el.innerHTML="<b>데이터 갱신</b> "+s+" (한국시각)"+(window.kjcLatest?"<br><b>최근 거래일</b> "+window.kjcLatest:"")+
       (age>4?'<br><span class="d-warn">'+Math.floor(age)+"일째 갱신이 없습니다.</span>":"");
   }
-  window.addEventListener("kjc-index",paintUpd);paintUpd();
+  window.addEventListener("kjc-index",paintUpd);window.addEventListener("kjc-latest",paintUpd);paintUpd();
 
   /* ===== (v1.0.5) 우측 하단 「Claude에게 묻기」 제거 → 9가지 기법 · 3:3:3 · 시간축별 분석 표 ===== */
   var kp=document.createElement("div");kp.className="k9p";kp.id="k9Panel";
@@ -3207,7 +3481,11 @@ body .mctl .mind{display:flex!important;flex-wrap:wrap;overflow-x:visible}
   if(typeof paintK9Panel==="function"){try{paintK9Panel();}catch(e){}}
   (function(){var v=$("dVer");if(!v)return;var src=null;try{src=new URLSearchParams(location.search).get("src");}catch(e){}
     v.textContent="화면 "+(window.KJC_UI_VER||"")+(src==="github"?" · GitHub 최신":(src==="cache"?" · 저장된 화면(오프라인)":(src==="bundled"?" · 기본 화면":"")));})();
-  syncPage();markActive();
+  syncPage();markActive();setTimeout(function(){window.dispatchEvent(new Event("resize"));},0);
+  /* 휴대폰 홈 화면 설치용 (사이트로 열었을 때만) */
+  if(location.protocol==="https:"&&/github\.io$/.test(location.hostname)){
+    var l=document.createElement("link");l.rel="manifest";l.href="manifest.webmanifest";document.head.appendChild(l);
+    if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});}
   document.title="KJC 판독 차트";
 })();
 </script>

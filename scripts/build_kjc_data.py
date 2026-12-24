@@ -16,6 +16,7 @@ import os
 import sys
 import time
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import yfinance as yf
 
@@ -71,13 +72,51 @@ def fetch(ticker):
 
             if len(rows) < 60:
                 raise ValueError(f"행이 너무 적음 ({len(rows)})")
-            return _merge_recent(ticker, rows)
+            return _fill_missing(ticker, _drop_partial(_merge_recent(ticker, rows)))
 
         except Exception as e:  # noqa: BLE001 - 어떤 실패든 재시도 대상
             print(f"    시도 {attempt}/{MAX_RETRY} 실패: {e}", file=sys.stderr)
             if attempt < MAX_RETRY:
                 time.sleep(SLEEP * attempt * 2)
     return None
+
+
+def _drop_partial(rows):
+    """정규장 마감 전에 실행되면 오늘 일봉은 덜 채워진 값이므로 저장하지 않는다 (앱은 실시간 시세로 오늘 봉을 그림)."""
+    ny = datetime.now(ZoneInfo("America/New_York"))
+    if rows and rows[-1][0] == ny.strftime("%Y-%m-%d") and ny.hour * 60 + ny.minute < 16 * 60 + 5:
+        return rows[:-1]
+    return rows
+
+
+def _fill_missing(ticker, rows, today=None):
+    """Yahoo 일봉이 최근 하루를 통째로 빼고 오는 일이 있다 (2026-12-23 수집에서 전 종목 12-22 누락).
+    전에 받아 둔 일봉 → 30분봉(정규장 13개)을 묶은 값 순으로 채운다. 가격 기준이 다르면(분할 등) 채우지 않는다."""
+    have = {r[0]: r for r in rows}
+    first = rows[-25][0] if len(rows) >= 25 else rows[0][0]
+    today = today or datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+
+    def load(folder):
+        try:
+            with open(os.path.join(ROOT, folder, ticker + ".json"), encoding="utf-8") as f:
+                return json.load(f).get("rows", [])
+        except (OSError, ValueError):
+            return []
+
+    days = {}
+    for r in load("data30"):
+        days.setdefault(r[0][:10], []).append(r)
+    m30 = [[d, b[0][1], max(x[2] for x in b), min(x[3] for x in b), b[-1][4], sum(x[5] for x in b)]
+           for d, b in days.items() if d < today and b[0][0].endswith("09:30") and len(b) in (7, 13)]
+    for name, old in (("이전 일봉", load("data")[:-1]), ("30분봉", m30)):
+        both = [r for r in old if r[0] in have and r[0] >= first][-10:]
+        if len(both) < 3 or any(abs(r[4] / have[r[0]][4] - 1) > 0.01 for r in both):
+            continue
+        for r in old:
+            if r[0] > first and r[0] not in have:
+                have[r[0]] = r
+                print(f"    · 빠진 날 보충: {ticker} {r[0]} ({name})")
+    return [have[k] for k in sorted(have)]
 
 
 def _merge_recent(ticker, rows):

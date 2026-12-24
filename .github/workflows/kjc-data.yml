@@ -70,11 +70,11 @@ jobs:
           print("StageBox 메일 종목 %d개 합침: %s" % (len(ticks), ",".join(ticks)))
           PY
 
-      - name: 데이터 수집
-        run: python scripts/build_kjc_data.py
-
       - name: 30분봉 수집 (최근 60일)
         run: python scripts/build_kjc_30m.py || echo "30분봉 수집 실패 — 일봉은 계속 진행"
+
+      - name: 데이터 수집
+        run: python scripts/build_kjc_data.py
 
       - name: 변경분 커밋
         run: |
@@ -85,5 +85,6 @@ jobs:
             echo "변경 없음 — 커밋하지 않습니다."
           else
             git commit -m "데이터 갱신 $(date -u '+%Y-%m-%d %H:%M UTC')"
+            git pull --rebase origin main
             git push
           fi

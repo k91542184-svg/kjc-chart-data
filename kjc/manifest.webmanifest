@@ -1,0 +1,17 @@
+{
+  "name": "KJC 판독 차트",
+  "short_name": "KJC 차트",
+  "description": "김종철 기법 미국주식 판독 차트 (실시간 시세)",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F4F2F4",
+  "theme_color": "#F4F2F4",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
