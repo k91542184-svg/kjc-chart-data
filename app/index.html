@@ -216,7 +216,7 @@ table.sig,table.cmp{font-size:11.5px}
     <div id="addRow"><input id="addInp" placeholder="티커 입력 (예: NVDA)" maxlength="15" autocomplete="off"><button id="addBtn">추가</button></div>
     <div id="addMsg"></div>
     <div id="list"></div>
-    <div id="sideFoot">미국장 마감 후 일봉 기준 · GitHub 수집 시세(kjc-chart-data, 장 마감 후 하루 1회 갱신)<br>종목을 누르면 차트 · ✕로 삭제 · 추가한 종목은 수집 목록에 있어야 시세가 나옵니다</div>
+    <div id="sideFoot">미국 일봉 기준 · GitHub 수집 시세 + CNBC 현재가(장중 1분마다)<br>종목을 누르면 차트 · ✕로 삭제</div>
   </aside>
   <main id="main"><div id="tkStrip"></div><div id="content"></div></main>
 </div>
@@ -1168,7 +1168,7 @@ table.sig,table.cmp{font-size:11.5px}
 
   // ------------------------------------------------------------ PC·휴대폰 연동 (v1.4.3)
   //   관심 종목(추가·삭제·순서)·매매 방식·지표 설정·표시 설정을 중계 서버(장원 차트 중계 서버 /cg/state)에 보관하고,
-  //   앱을 열 때·화면으로 돌아올 때·1분마다 서버 내용을 확인해 더 나중에 바꾼 쪽 기준으로 맞춘다. 선택 종목(지금 보는 종목)은 기기별.
+  //   앱을 열 때·화면으로 돌아올 때·1분마다 서버 내용을 확인해 더 나중에 바꾼 쪽 기준으로 맞춘다. 선택 종목(지금 보는 종목)은 기기별이라 저장 시각도 바꾸지 않음(v1.4.4).
   var SYNC_URL = 'https://jangwon-chart-relay.k91542184.workers.dev/cg/state', SYNC_FROM = '휴대폰';
   var syncOnceKey = 'jwBoxChartSyncOnce';
   function pushSync() {
@@ -1296,23 +1296,228 @@ table.sig,table.cmp{font-size:11.5px}
       .then(function (j) { var p = src.parse(j); p.src = src.name; return p; })
       .catch(function () { return fetchFrom(tk, i + 1); });
   }
+  // 미국 증시 휴장일·조기 폐장(13:00) — NYSE 규칙으로 계산 (임시 휴장은 포함하지 않음) (v1.4.4)
+  var calCache = {};
+  function usCal(y) {
+    if (calCache[y]) return calCache[y];
+    var off = {}, early = {};
+    function D(m, d) { return new Date(Date.UTC(y, m, d)); }
+    function k(d) { return d.toISOString().slice(0, 10); }
+    function nth(m, wd, n) { return D(m, 1 + (wd - D(m, 1).getUTCDay() + 7) % 7 + (n - 1) * 7); }
+    function obs(m, d) { var w = D(m, d).getUTCDay(); return D(m, w === 6 ? d - 1 : w === 0 ? d + 1 : d); }
+    if (D(0, 1).getUTCDay() !== 6) off[k(obs(0, 1))] = 1;
+    off[k(nth(0, 1, 3))] = 1; off[k(nth(1, 1, 3))] = 1;
+    var a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    var l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, q = Math.floor((a + 11 * h + 22 * l) / 451), e = h + l - 7 * q + 114;
+    off[k(D(Math.floor(e / 31) - 1, e % 31 + 1 - 2))] = 1; // 성금요일
+    off[k(D(4, 31 - (D(4, 31).getUTCDay() + 6) % 7))] = 1;
+    if (y >= 2022) off[k(obs(5, 19))] = 1;
+    off[k(obs(6, 4))] = 1; off[k(nth(8, 1, 1))] = 1;
+    var tg = nth(10, 4, 4); off[k(tg)] = 1; early[k(D(10, tg.getUTCDate() + 1))] = 1;
+    off[k(obs(11, 25))] = 1;
+    [D(6, 3), D(11, 24)].forEach(function (x) { var w = x.getUTCDay(); if (w > 0 && w < 5 && !off[k(x)]) early[k(x)] = 1; });
+    return (calCache[y] = { off: off, early: early });
+  }
+  function isTradeDay(t) { var w = new Date(t + 'T00:00:00Z').getUTCDay(); return w > 0 && w < 6 && !usCal(+t.slice(0, 4)).off[t]; }
+  function closeMin(t) { return usCal(+t.slice(0, 4)).early[t] ? 780 : 960; }
+  function isCrypto(tk) { return /^[A-Z0-9]{2,6}-USD$/.test(tk); }
+  var nyFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  function nyNow(ms) {
+    var p = {}; nyFmt.formatToParts(new Date(ms == null ? Date.now() : ms)).forEach(function (x) { p[x.type] = x.value; });
+    return { date: p.year + '-' + p.month + '-' + p.day, min: parseInt(p.hour, 10) * 60 + parseInt(p.minute, 10) };
+  }
+  function prevDay(t) { return new Date(Date.parse(t + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10); }
+  // 정규장 시간(마감 직후 5분 포함)인지
+  function marketOpen() { var n = nyNow(); return isTradeDay(n.date) && n.min >= 570 && n.min < closeMin(n.date) + 5; }
+  // 가장 최근에 끝난 정규장 { day, at: 마감 5분 뒤 시각(ms) }
+  function lastClose() {
+    var n = nyNow(), t = n.date, back = 0;
+    if (!(isTradeDay(t) && n.min >= closeMin(t) + 5)) { do { t = prevDay(t); back++; } while (!isTradeDay(t)); }
+    return { day: t, at: Date.now() - (n.min - closeMin(t) - 5) * 60000 - back * 864e5 };
+  }
+  function hhmm(ms) { return new Date(ms).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }); }
+  // 1분마다 다시 받을 종목인지: 장중 전체 · 암호화폐는 항상 · 장중에 받은 값이 마지막이면(끊김·절전) 마감 종가를 받을 때까지
+  function needRefresh(tk, open, lc) {
+    var d = DATA[tk];
+    if (!d || d.loading) return false;
+    if (open || isCrypto(tk) || !d.bars || !d.at) return true;
+    if (d.at.getTime() < lc.at) return true;
+    return d.bars[d.bars.length - 1].t < lc.day && Date.now() - d.at.getTime() > 5 * 60000;   // 마감 종가가 아직 없음: 5분마다
+  }
+  var keepView = null, autoBusy = false, lastRecv = 0, netFail = false, touching = false;
+  // 자동 갱신으로 다시 그리기: 보던 구간과 스크롤 위치 유지
+  function renderKeep() {
+    var pos = ['main', 'cards', 'tkStrip', 'head', 'legend'].map(function (id) { var e = $(id); return e ? [id, e.scrollTop, e.scrollLeft] : null; });
+    try { keepView = charts && charts.main ? { tk: ST.sel, r: charts.main.timeScale().getVisibleLogicalRange() } : null; } catch (e) { keepView = null; }
+    renderAll();
+    keepView = null;
+    pos.forEach(function (p) { var e = p && $(p[0]); if (e) { e.scrollTop = p[1]; e.scrollLeft = p[2]; } });
+  }
+
+  // ------------------------------------------------------------ 실시간 시세 (v1.4.4)
+  //   BASE = 서버가 모은 일봉, GAP = 서버 일봉에서 빠진 날(CNBC 일봉), QT = 현재가(CNBC, 40종목씩 한 번에)
+  //   셋을 합쳐 DATA 를 만든다. 일봉에는 정규장 가격만 쓰고, 장전·장후 가격은 넣지 않는다.
+  var BASE = {}, GAP = {}, QT = {};
+  function cnbcSym(tk) { return IDX_CNBC[tk] || (isCrypto(tk) ? tk.replace(/-USD$/, '.CM=') : tk.replace(/-/g, '.')); }
+  function pnum(v) { var x = parseFloat(String(v == null ? '' : v).replace(/[$,%\s]/g, '')); return isFinite(x) ? x : NaN; }
+  function utcDay(ms) { return new Date(ms).toISOString().slice(0, 10); }
+  // 응답 없는 연결(통신망 전환 등)에 묶이지 않도록 12초 뒤 끊음
+  function getJson(url) {
+    var ac = new AbortController(), id = setTimeout(function () { ac.abort(); }, 12000);
+    return fetch(url, { cache: 'no-store', signal: ac.signal }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) { clearTimeout(id); return j; }, function (e) { clearTimeout(id); throw e; });
+  }
+  function fetchQuotes(tks) {
+    var parts = [], okN = 0;
+    for (var i = 0; i < tks.length; i += 40) parts.push(tks.slice(i, i + 40));
+    return Promise.all(parts.map(function (part) {
+      var back = {}; part.forEach(function (tk) { back[cnbcSym(tk).toUpperCase()] = tk; });
+      return getJson('https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=' + encodeURIComponent(part.map(cnbcSym).join('|')) + '&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1')
+        .then(function (j) {
+          (((j || {}).FormattedQuoteResult || {}).FormattedQuote || []).forEach(function (x) {
+            var tk = back[String(x.symbol || '').toUpperCase()], c = pnum(x.last), ts = Date.parse(String(x.last_time || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
+            if (!tk || +x.code !== 0 || !(c > 0) || !isFinite(ts)) return;
+            okN++;
+            if (QT[tk] && ts < QT[tk].ts) return;      // 늦게 도착한 옛 시세는 버림
+            QT[tk] = { c: c, o: pnum(x.open), h: pnum(x.high), l: pnum(x.low), v: pnum(x.volume) || 0, ts: ts, day: isCrypto(tk) ? utcDay(ts) : nyNow(ts).date };
+          });
+        }).catch(function () { });
+    })).then(function () { if (okN) { lastRecv = Date.now(); netFail = false; } else netFail = true; return okN; });
+  }
+  // 서버 일봉에 있어야 하는데 없는 날 (이미 끝난 최근 15거래일, 암호화폐는 최근 7일)
+  function missingDays(tk) {
+    var B = BASE[tk]; if (!B) return [];
+    var have = {}, out = [], t, k = 0, first = B.bars[0].t;
+    B.bars.slice(-40).forEach(function (b) { have[b.t] = 1; });
+    if (isCrypto(tk)) {
+      var bl = B.bars[B.bars.length - 1].t; t = utcDay(Date.now());
+      for (k = 0; k < 7; k++) { t = prevDay(t); if (!have[t] || t === bl) out.push(t); }   // 서버의 마지막 날은 하루가 끝나기 전 값
+      return out;
+    }
+    t = lastClose().day;
+    while (k < 15 && t > first) { if (isTradeDay(t)) { k++; if (!have[t]) out.push(t); } t = prevDay(t); }
+    return out;
+  }
+  function loadGap(tk) {
+    var need = missingDays(tk), g = GAP[tk];
+    if (!need.length) return Promise.resolve();
+    if (g && (need.every(function (t) { return g.rows[t]; }) || Date.now() - g.at < 5 * 60000)) return Promise.resolve();
+    var cr = isCrypto(tk), idx = !!IDX_CNBC[tk];
+    return getJson('https://ts-api.cnbc.com/harmony/app/charts/' + (cr ? '5D' : '1M') + '.json?symbol=' + encodeURIComponent(cnbcSym(tk))).then(function (j) {
+      var rows = {}, pb = ((j || {}).barData || {}).priceBars || [], firstDay = '', n = nyNow();
+      var off = Math.round((Date.now() - Date.parse(n.date + 'T00:00:00Z') - n.min * 60000) / 18e5) * 18e5;
+      pb.forEach(function (r) {
+        var d = String(r.tradeTime), o = +r.open, h = +r.high, l = +r.low, c = +r.close, v = +r.volume || 0, t;
+        if (!(o > 0 && h > 0 && l > 0 && c > 0)) return;
+        if (cr) {                                       // 5분봉(뉴욕 시각)을 UTC 하루로 묶음
+          t = utcDay(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +d.slice(8, 10), +d.slice(10, 12)) + off);
+          if (!firstDay) firstDay = t;
+          if (!rows[t]) rows[t] = { t: t, o: o, h: Math.max(h, o, c), l: Math.min(l, o, c), c: c, v: 0 };
+          else { rows[t].h = Math.max(rows[t].h, h, c); rows[t].l = Math.min(rows[t].l, l, c); rows[t].c = c; }
+          return;
+        }
+        t = d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8);
+        if (!idx && !(v > 0)) return;                   // 거래량 0인 주식 일봉은 미확정 값
+        rows[t] = { t: t, o: o, h: Math.max(h, o, c), l: Math.min(l, o, c), c: c, v: v };
+      });
+      if (firstDay) delete rows[firstDay];              // 하루가 다 있지 않은 첫날
+      var doneTo = cr ? prevDay(utcDay(Date.now())) : lastClose().day;
+      Object.keys(rows).forEach(function (t) { if (t > doneTo) delete rows[t]; });   // 아직 끝나지 않은 날은 보관하지 않음
+      GAP[tk] = { rows: rows, at: Date.now() };
+    }).catch(function () { });
+  }
+  function compose(tk) {
+    var B = BASE[tk], q = QT[tk], g = (GAP[tk] || {}).rows || {}, n = nyNow(), cr = isCrypto(tk), today = cr ? utcDay(Date.now()) : n.date, live = false;
+    var bars = B.bars.slice(), at = {};
+    bars.forEach(function (b, i) { at[b.t] = i; });
+    function mk(r) { return { t: r.t, o: r.o, h: r.h, l: r.l, c: r.c, v: r.v, ts: Date.parse(r.t + 'T21:00:00Z') / 1000 }; }
+    missingDays(tk).forEach(function (t) {
+      var r = g[t]; if (!r) return;
+      if (at[t] == null) bars.push(mk(r));
+      else { var b = bars[at[t]]; bars[at[t]] = { t: t, o: b.o, h: Math.max(b.h, r.h), l: Math.min(b.l, r.l), c: r.c, v: b.v, ts: b.ts }; }
+    });
+    bars.sort(function (a, b) { return a.t < b.t ? -1 : 1; });
+    var last = bars[bars.length - 1], inSess = isTradeDay(n.date) && n.min >= 570 && n.min < closeMin(n.date);
+    if (q && q.day >= last.t && (cr || isTradeDay(q.day)) && !(!cr && q.day === n.date && n.min < 570)) {
+      var hiLo = !cr && q.h > 0 && q.l > 0;
+      if (q.day > last.t) {
+        var o = !cr && q.o > 0 ? q.o : last.c;
+        last = { t: q.day, o: o, h: Math.max(hiLo ? q.h : o, o, q.c), l: Math.min(hiLo ? q.l : o, o, q.c), c: q.c, v: cr ? 0 : q.v, ts: q.ts / 1000 };
+        bars.push(last);
+      } else if (cr || tk !== '^TNX' || inSess) {        // 국채 금리는 마감 뒤에도 움직여 서버 종가를 그대로 둠
+        last = { t: last.t, o: last.o, h: Math.max(last.h, q.c, hiLo ? q.h : q.c), l: Math.min(last.l, q.c, hiLo ? q.l : q.c), c: q.c, v: cr ? last.v : Math.max(last.v, q.v), ts: q.ts / 1000 };
+        bars[bars.length - 1] = last;
+      }
+    }
+    live = last.t === today && (cr || inSess);
+    return { bars: bars.slice(-BARS), live: live };
+  }
+  function rebuild(tk) {
+    if (!BASE[tk]) return false;
+    var r = compose(tk), d = DATA[tk] || {}, x = r.bars[r.bars.length - 1], key = [r.bars.length, x.t, x.c, x.h, x.l, x.v, r.live, r.bars[0].t].join('|');
+    if (d.bars && !d.err && d.key === key) { d.at = new Date(); return false; }
+    DATA[tk] = { bars: r.bars, meta: Object.assign({}, BASE[tk].meta, { live: r.live }), src: BASE[tk].src, key: key, loading: false, err: null, at: new Date() };
+    analyzeTicker(tk);
+    return true;
+  }
   var loadSeq = {};
+  function loadBase(tk) { return fetchFrom(tk, 0).then(function (p) { BASE[tk] = { bars: p.bars, meta: p.meta, src: p.src, at: Date.now() }; return loadGap(tk); }); }
   function loadTicker(tk) {
     var my = loadSeq[tk] = (loadSeq[tk] || 0) + 1;
     DATA[tk] = DATA[tk] || {};
     DATA[tk].loading = true; DATA[tk].err = null;
     renderList();
-    return fetchFrom(tk, 0)
-      .then(function (p) {
-        if (loadSeq[tk] !== my) return;            // 더 늦게 시작한 요청이 있으면 무시
-        DATA[tk] = { bars: p.bars, meta: p.meta, src: p.src, loading: false, err: null, at: new Date() };
-        analyzeTicker(tk);
+    return loadBase(tk).then(function () { if (!QT[tk]) return fetchQuotes([tk]); })
+      .then(function () {
+        if (loadSeq[tk] !== my || !DATA[tk]) return;   // 더 늦게 시작한 요청이 있거나 그 사이 삭제한 종목
+        DATA[tk].key = '';
+        rebuild(tk);
       })
       .catch(function (e) {
-        if (loadSeq[tk] !== my) return;
+        if (loadSeq[tk] !== my || !DATA[tk]) return;
         DATA[tk].loading = false;
         DATA[tk].err = e && e.message ? e.message : String(e);
       });
+  }
+  // 1분마다·연결 복구·앱으로 돌아올 때: 현재가를 받고, 빠진 날과 오래된 서버 일봉(3시간)을 함께 보충
+  function autoRefresh() {
+    if (autoBusy || document.hidden) return;
+    var open = marketOpen(), lc = lastClose(), need = ST.tickers.filter(function (tk) { return needRefresh(tk, open, lc); });
+    if (!need.length) return;
+    autoBusy = true;
+    fetchQuotes(need).then(function (okN) {
+      var jobs = need.filter(function (tk) { return !BASE[tk] || (okN && (missingDays(tk).length || Date.now() - BASE[tk].at > 3 * 3600e3)); });
+      return new Promise(function (resolve) {
+        var running = 0;
+        (function next() {
+          if (!jobs.length && !running) { resolve(okN); return; }
+          while (running < 4 && jobs.length) {
+            var tk = jobs.shift(); running++;
+            (!BASE[tk] || Date.now() - BASE[tk].at > 3 * 3600e3 ? loadBase(tk) : loadGap(tk)).catch(function () { }).then(function () { running--; next(); });
+          }
+        })();
+      });
+    }).then(function (okN) {
+      autoBusy = false;
+      var changed = {}, any = false;
+      if (okN) need.forEach(function (tk) { if (DATA[tk] && !DATA[tk].loading && rebuild(tk)) { changed[tk] = 1; any = true; } });
+      showUpd();
+      if (any) applyRender(!!changed[ST.sel]);
+    }).catch(function () { autoBusy = false; });
+  }
+  function applyRender(main) {
+    if (touching) { setTimeout(function () { applyRender(main); }, 1500); return; }   // 차트를 만지는 중에는 다시 그리지 않음
+    if (main && !document.querySelector('.modal.show')) { renderKeep(); return; }
+    var st = $('tkStrip'), x = st ? st.scrollLeft : 0; renderList(); if (st) st.scrollLeft = x;
+  }
+  function showUpd() {
+    if (netFail) { $('updText').textContent = '⚠ 실시간 시세 연결 안 됨' + (lastRecv ? ' — 마지막 수신 ' + hhmm(lastRecv) : '') + ' (1분마다 다시 시도)'; return; }
+    // 시세 날짜: 암호화폐는 날짜 기준이 달라 빼고, 뒤처진 종목이 있으면 개수를 함께 표시
+    var last = '', stale = 0, live = false, L = ST.tickers.filter(function (k) { return DATA[k] && DATA[k].bars; }), S0 = L.filter(function (k) { return !isCrypto(k); });
+    if (!S0.length) S0 = L;
+    S0.forEach(function (k) { var b = DATA[k].bars, t = b[b.length - 1].t; if (t > last) last = t; if (DATA[k].meta.live) live = true; });
+    S0.forEach(function (k) { var b = DATA[k].bars; if (b[b.length - 1].t < last) stale++; });
+    $('updText').textContent = (live ? '장중 시세 ' + hhmm(lastRecv) + ' 수신 (1분마다)' : (last ? '시세 ' + last + ' 종가 · ' : '') + '불러온 시각 ' + new Date(lastRecv || Date.now()).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + (stale ? ' · ' + stale + '종목은 이전 날짜' : '');
   }
   function analyzeTicker(tk) {
     var d = DATA[tk];
@@ -1323,22 +1528,18 @@ table.sig,table.cmp{font-size:11.5px}
   function loadAll() {
     var queue = ST.tickers.slice(), running = 0;
     $('updText').textContent = '시세 불러오는 중…';
-    return new Promise(function (resolve) {
-      function next() {
-        if (!queue.length && !running) { resolve(); return; }
-        while (running < 2 && queue.length) {
-          var tk = queue.shift(); running++;
-          loadTicker(tk).then(function () { running--; renderList(); if (ST.sel && DATA[ST.sel] && !DATA[ST.sel].loading) renderMainIfNeeded(); next(); });
+    return fetchQuotes(ST.tickers.slice()).then(function () {
+      return new Promise(function (resolve) {
+        function next() {
+          if (!queue.length && !running) { resolve(); return; }
+          while (running < 4 && queue.length) {
+            var tk = queue.shift(); running++;
+            loadTicker(tk).then(function () { running--; renderList(); if (ST.sel && DATA[ST.sel] && !DATA[ST.sel].loading) renderMainIfNeeded(); next(); });
+          }
         }
-      }
-      next();
-    }).then(function () {
-      var t = new Date();
-      var last = '';
-      ST.tickers.forEach(function (k) { var b = DATA[k] && DATA[k].bars; if (b && b.length && b[b.length - 1].t > last) last = b[b.length - 1].t; });
-      $('updText').textContent = (last ? '시세 ' + last + ' 종가 · ' : '') + '불러온 시각 ' + t.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-      renderAll();
-    });
+        next();
+      });
+    }).then(function () { showUpd(); renderAll(); });
   }
 
   // ------------------------------------------------------------ 관심 종목
@@ -1915,8 +2116,10 @@ table.sig,table.cmp{font-size:11.5px}
       st.timeScale().subscribeVisibleLogicalRangeChange(function (r) { if (lock || !r) return; lock = true; chart.timeScale().setVisibleLogicalRange(r); lock = false; });
     }
     var vr0 = { from: Math.max(0, n - (isMobile() ? 60 : 260)), to: n + 3 };
+    if (keepView && keepView.tk === tk && keepView.r) vr0 = keepView.r;   // 자동 갱신: 보던 구간 유지 (v1.4.4)
+    keepView = null;
     chart.timeScale().setVisibleLogicalRange(vr0);
-    if (isMobile()) setTimeout(function () { try { chart.timeScale().setVisibleLogicalRange(vr0); } catch (e) { } }, 250);
+    if (isMobile()) setTimeout(function () { if (!charts || charts.main !== chart) return; try { chart.timeScale().setVisibleLogicalRange(vr0); } catch (e) { } }, 250);
     // 범례
     var idx = {};
     b.forEach(function (x, i) { idx[x.t] = i; });
@@ -2100,7 +2303,7 @@ table.sig,table.cmp{font-size:11.5px}
     $('backBtn').onclick = function () { setView(document.body.classList.contains('mv-list') ? 'chart' : 'list'); };
     $('tkStrip').addEventListener('click', function (e) {
       var it = e.target.closest ? e.target.closest('.tks') : null;
-      if (it) { ST.sel = it.getAttribute('data-tk'); saveState(); renderAll(); }
+      if (it) { ST.sel = it.getAttribute('data-tk'); saveState(true); renderAll(); }
     });
     if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js'); } catch (e) { } }
     if (!window.LightweightCharts || !E) { document.body.innerHTML = '<p style="padding:30px">차트 라이브러리를 불러오지 못했습니다.</p>'; return; }
@@ -2111,7 +2314,7 @@ table.sig,table.cmp{font-size:11.5px}
       var del = e.target.getAttribute && e.target.getAttribute('data-del');
       if (del) { e.stopPropagation(); delTicker(del); return; }
       var it = e.target.closest ? e.target.closest('.wi') : null;
-      if (it) { ST.sel = it.getAttribute('data-tk'); saveState(); setView('chart'); renderAll(); }
+      if (it) { ST.sel = it.getAttribute('data-tk'); saveState(true); setView('chart'); renderAll(); }
     });
     $('refreshBtn').onclick = function () { pullSync(true).then(function () { renderAll(); return loadAll(); }); };
     $('setBtn').onclick = openSettings;
@@ -2125,7 +2328,13 @@ table.sig,table.cmp{font-size:11.5px}
     loadState().then(function () { return pullSync(true); }).then(function () {
       renderAll();
       return loadAll();
-    }).then(startSyncPoll);
+    }).then(function () {
+      startSyncPoll(); setInterval(autoRefresh, 60000);
+      window.addEventListener('online', autoRefresh);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) autoRefresh(); });
+      document.addEventListener('touchstart', function () { touching = true; }, { passive: true });
+      ['touchend', 'touchcancel'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (!e.touches || !e.touches.length) touching = false; }, { passive: true }); });
+    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   window.__app = { ST: ST, DATA: DATA };

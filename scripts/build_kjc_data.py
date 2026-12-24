@@ -202,15 +202,48 @@ def _from_stooq(ticker):
     return out[-120:]
 
 
+def _done_days(n=15):
+    """이미 끝난 최근 n 거래일 (NYSE 휴장일 제외, 마감 30분 뒤부터 그날 포함)"""
+    from datetime import date, timedelta
+    from zoneinfo import ZoneInfo
+
+    def cal(y):
+        def nth(m, wd, k):  # wd: 월=0
+            f = date(y, m, 1)
+            return f + timedelta(days=(wd - f.weekday()) % 7 + 7 * (k - 1))
+
+        def obs(m, d):
+            x = date(y, m, d)
+            return x - timedelta(days=1) if x.weekday() == 5 else x + timedelta(days=1) if x.weekday() == 6 else x
+        a, b, c = y % 19, y // 100, y % 100
+        h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+        l = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+        e = h + l - 7 * ((a + 11 * h + 22 * l) // 451) + 114
+        may31 = date(y, 5, 31)
+        off = {nth(1, 0, 3), nth(2, 0, 3), date(y, e // 31, e % 31 + 1) - timedelta(days=2),
+               may31 - timedelta(days=may31.weekday()), obs(6, 19), obs(7, 4), nth(9, 0, 1), nth(11, 3, 4), obs(12, 25)}
+        if date(y, 1, 1).weekday() != 5:
+            off.add(obs(1, 1))
+        return off
+    now = datetime.now(ZoneInfo("America/New_York"))
+    d, out = now.date(), []
+    if now.hour * 60 + now.minute < 990:
+        d -= timedelta(days=1)
+    while len(out) < n:
+        if d.weekday() < 5 and d not in cal(d.year):
+            out.append(d.isoformat())
+        d -= timedelta(days=1)
+    return out
+
+
 def patch_laggers(index):
-    """다른 종목보다 최신 날짜가 늦은 종목만 무료 보조 출처로 빠진 날짜를 채운다.
+    """끝난 거래일인데 Yahoo 가 빠뜨린 날짜(마감 뒤 몇 시간 동안 종가를 빈 값으로 보내는 일이 있음)를 무료 보조 출처로 채운다.
     겹치는 날짜의 종가가 Yahoo 값과 1% 넘게 다르면(분할·수정주가 차이) 쓰지 않는다."""
     if not index:
         return
-    latest = max(t["to"] for t in index)
+    days = _done_days()
+    latest = days[0]
     for t in index:
-        if t["to"] >= latest:
-            continue
         tk, path = t["t"], os.path.join(DATA, f"{t['t']}.json")
         try:
             with open(path, encoding="utf-8") as f:
@@ -219,6 +252,9 @@ def patch_laggers(index):
             continue
         rows = doc["rows"]
         have = {r[0]: r for r in rows}
+        need = [d for d in days if d > rows[0][0] and d not in have]
+        if not need:
+            continue
         since = rows[-30][0] if len(rows) > 30 else rows[0][0]
         for name, getter in (("nasdaq", lambda: _from_nasdaq(tk, since)), ("stooq", lambda: _from_stooq(tk))):
             try:
@@ -234,14 +270,14 @@ def patch_laggers(index):
             if any(abs(r[4] - have[r[0]][4]) / have[r[0]][4] > 0.01 for r in common[-5:]):
                 print(f"    · {tk} {name}: 기존 종가와 1% 넘게 달라 사용 안 함", file=sys.stderr)
                 continue
-            new = [r for r in ext if r[0] > rows[-1][0]]
+            new = [r for r in ext if r[0] in need]
             if not new:
                 continue
-            doc["rows"] = rows + new
+            doc["rows"] = sorted(rows + new, key=lambda r: r[0])
             doc["source"] = doc.get("source", "") + f" · {new[0][0]}~{new[-1][0]} {name} 보완"
             write_json(path, doc)
-            t.update({"n": len(doc["rows"]), "to": new[-1][0], "last": new[-1][4], "patched": name})
-            print(f"    ✓ {tk} {name} 보완: {rows[-1][0]} → {new[-1][0]} ({len(new)}일)")
+            t.update({"n": len(doc["rows"]), "to": doc["rows"][-1][0], "last": doc["rows"][-1][4], "patched": name})
+            print(f"    ✓ {tk} {name} 보완: {', '.join(r[0] for r in new)}")
             break
 
 
