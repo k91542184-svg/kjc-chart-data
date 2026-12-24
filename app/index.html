@@ -1375,9 +1375,10 @@ table.sig,table.cmp{font-size:11.5px}
       return getJson('https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=' + encodeURIComponent(part.map(cnbcSym).join('|')) + '&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1')
         .then(function (j) {
           (((j || {}).FormattedQuoteResult || {}).FormattedQuote || []).forEach(function (x) {
-            var tk = back[String(x.symbol || '').toUpperCase()], c = pnum(x.last), ts = Date.parse(String(x.last_time || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
-            if (!tk || +x.code !== 0 || !(c > 0) || !isFinite(ts)) return;
+            var tk = back[String(x.symbol || '').toUpperCase()], c = pnum(x.last), lt = String(x.last_time || ''), ts = lt.length > 10 ? Date.parse(lt.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) : NaN;
+            if (!tk || +x.code !== 0 || !(c > 0)) return;
             okN++;
+            if (!isFinite(ts)) return;                 // 장후 거래가 끝나면 시각 없이 하루 앞선 날짜만 옴 — 날짜를 믿을 수 없어 쓰지 않음(일봉으로 채움)
             if (QT[tk] && ts < QT[tk].ts) return;      // 늦게 도착한 옛 시세는 버림
             QT[tk] = { c: c, o: pnum(x.open), h: pnum(x.high), l: pnum(x.low), v: pnum(x.volume) || 0, ts: ts, day: isCrypto(tk) ? utcDay(ts) : nyNow(ts).date };
           });
@@ -1402,8 +1403,16 @@ table.sig,table.cmp{font-size:11.5px}
     var need = missingDays(tk), g = GAP[tk];
     if (!need.length) return Promise.resolve();
     if (g && (need.every(function (t) { return g.rows[t]; }) || Date.now() - g.at < 5 * 60000)) return Promise.resolve();
+    var cr = isCrypto(tk), sp = cr ? ['5D'] : ['1M', '1Y'], all = {};    // 1개월 차트에 최신일이 없는 종목은 1년 차트에서 채움
+    function step(k) {
+      if (k >= sp.length || (k && need.every(function (t) { return all[t]; }))) return Promise.resolve();
+      return gapRows(tk, sp[k]).then(function (r) { Object.keys(r).forEach(function (t) { if (!all[t]) all[t] = r[t]; }); }).catch(function () { }).then(function () { return step(k + 1); });
+    }
+    return step(0).then(function () { if (Object.keys(all).length) GAP[tk] = { rows: all, at: Date.now() }; });
+  }
+  function gapRows(tk, span) {
     var cr = isCrypto(tk), idx = !!IDX_CNBC[tk];
-    return getJson('https://ts-api.cnbc.com/harmony/app/charts/' + (cr ? '5D' : '1M') + '.json?symbol=' + encodeURIComponent(cnbcSym(tk))).then(function (j) {
+    return getJson('https://ts-api.cnbc.com/harmony/app/charts/' + span + '.json?symbol=' + encodeURIComponent(cnbcSym(tk))).then(function (j) {
       var rows = {}, pb = ((j || {}).barData || {}).priceBars || [], firstDay = '', n = nyNow();
       var off = Math.round((Date.now() - Date.parse(n.date + 'T00:00:00Z') - n.min * 60000) / 18e5) * 18e5;
       pb.forEach(function (r) {
@@ -1423,8 +1432,8 @@ table.sig,table.cmp{font-size:11.5px}
       if (firstDay) delete rows[firstDay];              // 하루가 다 있지 않은 첫날
       var doneTo = cr ? prevDay(utcDay(Date.now())) : lastClose().day;
       Object.keys(rows).forEach(function (t) { if (t > doneTo) delete rows[t]; });   // 아직 끝나지 않은 날은 보관하지 않음
-      GAP[tk] = { rows: rows, at: Date.now() };
-    }).catch(function () { });
+      return rows;
+    });
   }
   function compose(tk) {
     var B = BASE[tk], q = QT[tk], g = (GAP[tk] || {}).rows || {}, n = nyNow(), cr = isCrypto(tk), today = cr ? utcDay(Date.now()) : n.date, live = false;
