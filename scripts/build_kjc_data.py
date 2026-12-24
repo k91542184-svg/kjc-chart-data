@@ -168,7 +168,7 @@ def _from_nasdaq(ticker, since):
            f"&fromdate={since}&limit=120")
     for cls in ("stocks", "etf"):
         req = urllib.request.Request(url.replace("assetclass=stocks", f"assetclass={cls}"), headers=UA)
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=12) as r:
             j = json.loads(r.read().decode("utf-8"))
         rows = (((j or {}).get("data") or {}).get("tradesTable") or {}).get("rows") or []
         out = []
@@ -182,6 +182,29 @@ def _from_nasdaq(ticker, since):
         if out:
             return sorted(out)
     return []
+
+
+def _get_json(url):
+    import urllib.request
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=12) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def _from_jangwon(ticker):
+    """장원 차트가 같은 Yahoo 기준으로 모은 일봉 (공개 저장소)"""
+    return _get_json(f"https://raw.githubusercontent.com/k91542184-svg/jangwon-chart/main/data/daily/{ticker}.json")["rows"][-60:]
+
+
+def _from_cnbc(ticker):
+    """CNBC 1년 일봉 (거래량 0 = 미확정 값은 제외)"""
+    pb = _get_json(f"https://ts-api.cnbc.com/harmony/app/charts/1Y.json?symbol={ticker.replace('-', '.')}")["barData"]["priceBars"]
+    out = []
+    for r in pb[-60:]:
+        d, v = str(r["tradeTime"]), int(float(r.get("volume") or 0))
+        o, h, l, c = (float(r[k]) for k in ("open", "high", "low", "close"))
+        if v > 0 and min(o, h, l, c) > 0:
+            out.append([f"{d[:4]}-{d[4:6]}-{d[6:8]}", o, h, l, c, v])
+    return out
 
 
 def _from_stooq(ticker):
@@ -243,6 +266,7 @@ def patch_laggers(index):
         return
     days = _done_days()
     latest = days[0]
+    fails = {}   # 응답 없는 출처는 두 번 실패하면 이번 실행에서 더 쓰지 않음
     for t in index:
         tk, path = t["t"], os.path.join(DATA, f"{t['t']}.json")
         try:
@@ -256,11 +280,16 @@ def patch_laggers(index):
         if not need:
             continue
         since = rows[-30][0] if len(rows) > 30 else rows[0][0]
-        for name, getter in (("nasdaq", lambda: _from_nasdaq(tk, since)), ("stooq", lambda: _from_stooq(tk))):
+        for name, getter in (("장원 차트", lambda: _from_jangwon(tk)), ("cnbc", lambda: _from_cnbc(tk)),
+                             ("nasdaq", lambda: _from_nasdaq(tk, since)), ("stooq", lambda: _from_stooq(tk))):
+            need = [d for d in need if d not in have]
+            if not need or fails.get(name, 0) >= 2:
+                continue
             try:
                 ext = getter()
             except Exception as e:  # noqa: BLE001
                 print(f"    · {tk} 보조 출처 {name} 실패: {e}", file=sys.stderr)
+                fails[name] = fails.get(name, 0) + 1
                 continue
             ext = [r for r in ext if r[0] <= latest]
             common = [r for r in ext if r[0] in have and r[0] >= since]
@@ -273,12 +302,12 @@ def patch_laggers(index):
             new = [r for r in ext if r[0] in need]
             if not new:
                 continue
-            doc["rows"] = sorted(rows + new, key=lambda r: r[0])
+            have.update({r[0]: r for r in new})
+            doc["rows"] = [have[k] for k in sorted(have)]
             doc["source"] = doc.get("source", "") + f" · {new[0][0]}~{new[-1][0]} {name} 보완"
             write_json(path, doc)
             t.update({"n": len(doc["rows"]), "to": doc["rows"][-1][0], "last": doc["rows"][-1][4], "patched": name})
             print(f"    ✓ {tk} {name} 보완: {', '.join(r[0] for r in new)}")
-            break
 
 
 def _finite(x):
