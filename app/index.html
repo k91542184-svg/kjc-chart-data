@@ -1401,7 +1401,7 @@ table.sig,table.cmp{font-size:11.5px}
     B.bars.slice(-40).forEach(function (b) { have[b.t] = 1; });
     if (isCrypto(tk)) {
       var bl = B.bars[B.bars.length - 1].t; t = utcDay(Date.now());
-      for (k = 0; k < 7; k++) { t = prevDay(t); if (!have[t] || t === bl) out.push(t); }   // 서버의 마지막 날은 하루가 끝나기 전 값
+      for (k = 0; k < 7; k++) { t = prevDay(t); if (!have[t] || t === bl || k === 0) out.push(t); }   // 서버의 마지막 날과 어제(UTC)는 하루가 끝나기 전에 모은 값일 수 있어 다시 채움
       return out;
     }
     t = lastClose().day;
