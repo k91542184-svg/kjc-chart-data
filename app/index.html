@@ -24,7 +24,17 @@ button{font-family:inherit;font-size:13px;cursor:pointer}
 .mbtn.on[data-m="nova"]{background:#1e3a8a;color:#fff}.mbtn.on[data-m="classic"]{background:#111827;color:#fff;box-shadow:inset 0 -3px 0 #22c55e}.mbtn.on[data-m="fusion"]{background:#0f766e;color:#fff}
 #wrap{display:flex;height:calc(100% - 44px)}
 #side{width:250px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
-#addRow{display:flex;gap:6px;padding:12px;border-bottom:1px solid var(--line)}
+#grpBar{display:flex;gap:5px;padding:10px 12px 0}
+#grpSel{flex:1;min-width:0;padding:7px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:13.5px;font-weight:600;background:#f1f5f9;color:#1f2937;font-family:inherit;cursor:pointer}
+#grpBar button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;min-width:32px;color:#64748b;font-size:15px;padding:0 6px}
+#grpBar button:hover{background:#eff6ff}#grpStar.on{color:#d97706}
+#grpModal .mbox{max-width:460px}#grpBody{max-height:56vh;overflow:auto}#grpBody.wait{opacity:.5;pointer-events:none}
+.gck{display:flex;align-items:center;gap:9px;padding:9px 6px;border-bottom:1px solid #f1f5f9;cursor:pointer;font-size:14px}.gck:hover{background:#f8fafc}.gck span{flex:1}.gck small,.grow small{color:var(--sub);font-size:12px;white-space:nowrap}.gck input{width:17px;height:17px}
+.gnew{display:flex;gap:6px;margin-bottom:8px}.gnew input{flex:1;min-width:0;padding:8px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px}.gnew button{border:0;border-radius:6px;padding:0 14px}
+.grow{display:flex;align-items:center;gap:5px;padding:5px 0;border-bottom:1px solid #f1f5f9}.grow .gnm{flex:1;min-width:0;border:1px solid transparent;border-radius:6px;padding:6px 7px;font-size:14px;font-family:inherit}.grow .gnm:hover,.grow .gnm:focus{border-color:#cbd5e1}
+@media (min-width:821px){#grpBar{padding:10px 8px 0;gap:4px}#grpSel{font-size:12.5px;padding:7px 2px}#grpBar button{min-width:28px;padding:0 4px}}
+.grow button{border:1px solid #e2e8f0;background:#fff;border-radius:6px;min-width:30px;height:30px;color:#475569;font-size:12px}.grow button:disabled{opacity:.3}.grow button.sure{background:#fee2e2;color:#991b1b;border-color:#fecaca;padding:0 8px}
+#addRow{display:flex;gap:6px;padding:8px 12px 10px;border-bottom:1px solid var(--line)}
 #addInp{flex:1;min-width:0;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;text-transform:uppercase}
 #addBtn{border:0;border-radius:6px;background:var(--blue);color:#fff;padding:0 12px}
 #addMsg{font-size:12px;color:var(--red);padding:0 12px;min-height:0}
@@ -213,10 +223,11 @@ table.sig,table.cmp{font-size:11.5px}
 </div>
 <div id="wrap">
   <aside id="side">
+    <div id="grpBar"><select id="grpSel" title="관심종목 그룹 (장원 차트와 같은 그룹)"></select><button id="grpStar" title="지금 보는 종목을 그룹에 넣기·빼기">☆</button><button id="grpMng" title="그룹 만들기 · 이름 바꾸기 · 순서 · 삭제">⋯</button></div>
     <div id="addRow"><input id="addInp" placeholder="티커 입력 (예: NVDA)" maxlength="15" autocomplete="off"><button id="addBtn">추가</button></div>
     <div id="addMsg"></div>
     <div id="list"></div>
-    <div id="sideFoot">미국 일봉 기준 · GitHub 수집 시세 + CNBC 현재가(장중 1분마다)<br>종목을 누르면 차트 · ✕로 삭제</div>
+    <div id="sideFoot">미국 일봉 기준 · GitHub 수집 시세 + CNBC 현재가(장중 1분마다)<br>종목을 누르면 차트 · ✕로 빼기 · ☆ 그룹에 넣기 · ⋯ 그룹 관리</div>
   </aside>
   <main id="main"><div id="tkStrip"></div><div id="content"></div></main>
 </div>
@@ -229,6 +240,11 @@ table.sig,table.cmp{font-size:11.5px}
   <h2>📘 기법 규칙 — 박스가 말하는 대로, 기계적으로</h2><div class="msub">노바의 천기누설 &amp; Stage Box 매매 매뉴얼(EJ's Playbook) 원칙을 이 프로그램이 판정하는 방법</div>
   <div id="rulesBody"></div>
   <div class="mfoot"><button class="bp" id="rulesClose">닫기</button></div>
+</div></div>
+<div class="modal" id="grpModal"><div class="mbox">
+  <h2 id="grpTitle"></h2><div class="msub" id="grpSub"></div>
+  <div id="grpBody"></div>
+  <div class="mfoot"><button class="bs" id="grpClose">닫기</button><button class="bp" id="grpSave">저장</button></div>
 </div></div>
 <div id="toast"></div>
 <script>/*!
@@ -1271,8 +1287,158 @@ table.sig,table.cmp{font-size:11.5px}
     if (!quiet) toast('다른 기기에서 바꾼 관심 종목·설정을 반영했습니다');
   }
   function startSyncPoll() {
-    setInterval(function () { if (!document.hidden) pullSync(); }, 60000);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) pullSync(); });
+    setInterval(function () { if (!document.hidden) { pullSync(); pullGroups(); } }, 60000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { pullSync(); pullGroups(); } });
+  }
+
+  // ------------------------------------------------------------ 관심종목 그룹 (v1.5.0)
+  //   Webull처럼 그룹으로 나눠 보기·관리. 그룹은 장원 차트의 관심 폴더와 같은 것(중계 서버 /jc/state)을 함께 쓴다.
+  //   전체 목록(ST.tickers)과 그룹 안의 종목은 서버가 서로 맞춰 준다(관심종목 연동). 지금 보는 그룹은 기기별로 기억.
+  var GRP_URL = SYNC_URL.replace('/cg/state', '/jc/state'), GRP = { st: null, cur: '', busy: Promise.resolve() };
+  var JC2CG = { SPX: '^GSPC', DJI: '^DJI', IXIC: '^IXIC', TNX: '^TNX', VIX: '^VIX' }, CG2JC = {};
+  Object.keys(JC2CG).forEach(function (k) { CG2JC[JC2CG[k]] = k; });
+  function toJc(t) { return CG2JC[t] || t; }
+  function grpOk(st) { return !!(st && Array.isArray(st.folders) && st.folders.length); }
+  function isDemo(f) { return f.syms.length > 0 && f.syms.every(function (s) { return /^DEMO/.test(s); }); }
+  function grpList() { return grpOk(GRP.st) ? GRP.st.folders.filter(function (f) { return !isDemo(f); }) : []; }
+  function grpFind(st, n) { return st.folders.filter(function (f) { return f.name === n; })[0] || null; }
+  function grpSyms(f) { return f.syms.filter(function (s) { return !/^DEMO/.test(s); }).map(function (s) { return JC2CG[s] || s; }).filter(validTicker); }
+  function curGrp() { return GRP.cur && grpOk(GRP.st) ? grpFind(GRP.st, GRP.cur) : null; }
+  function viewTickers() { var g = curGrp(); return g ? grpSyms(g) : ST.tickers; }
+  function grpCache() { try { localStorage.setItem('jwBoxGroups', JSON.stringify(GRP.st)); localStorage.setItem('jwBoxGrp', GRP.cur); } catch (e) { } }
+  (function () { try { var s = JSON.parse(localStorage.getItem('jwBoxGroups') || 'null'); if (grpOk(s)) GRP.st = s; GRP.cur = localStorage.getItem('jwBoxGrp') || ''; } catch (e) { } })();
+  function grpFetch() { return fetch(GRP_URL + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+  function pullGroups() {
+    return GRP.busy.then(grpFetch).then(function (s) {
+      if (!grpOk(s) || (grpOk(GRP.st) && s.savedAt <= GRP.st.savedAt)) return false;
+      GRP.st = s; if (GRP.cur && !grpFind(s, GRP.cur)) GRP.cur = '';
+      grpCache(); renderGrpBar(); renderList(); return true;
+    }).catch(function () { return false; });
+  }
+  // 그룹 바꾸기: 서버의 최신 그룹을 받아 fn 으로 고친 뒤 저장 (색 표시 등 장원 차트의 다른 값은 그대로 둠). 차례로 하나씩 처리
+  function editGroups(fn) {
+    var job = GRP.busy.then(function () {
+      function once(left) {
+        return grpFetch().then(function (s) {
+          if (!grpOk(s)) throw new Error('그룹 목록을 읽지 못했습니다');
+          var msg = fn(s); if (msg) throw new Error(msg);
+          s.savedAt = new Date(Math.max(Date.now(), (Date.parse(s.savedAt) || 0) + 1)).toISOString(); s.from = '천기누설 ' + SYNC_FROM;
+          return fetch(GRP_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s) }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (j) {
+              if (j.newer && left > 0) return once(left - 1);      // 그 사이 다른 기기가 저장함: 최신 것으로 다시
+              if (!r.ok || !j.ok) throw new Error(j.error || 'HTTP ' + r.status);
+              GRP.st = s; if (GRP.cur && !grpFind(s, GRP.cur)) GRP.cur = '';
+              grpCache(); return true;
+            });
+          });
+        });
+      }
+      return once(2);
+    });
+    GRP.busy = job.catch(function () { });
+    return job.then(function () { renderGrpBar(); renderList(); return true; }, function (e) {
+      toast('그룹 저장 실패: ' + (/fetch|network|load failed/i.test(e.message) ? '인터넷 연결을 확인하세요' : e.message)); renderGrpBar(); renderList(); return false;
+    });
+  }
+  function renderGrpBar() {
+    var s = $('grpSel'), L = grpList(), h = '<option value="">전체 (' + ST.tickers.length + ')</option>';
+    L.forEach(function (f) { h += '<option value="' + esc(f.name) + '">' + esc(f.name) + ' (' + grpSyms(f).length + ')</option>'; });
+    if (s.getAttribute('data-h') !== h) { s.innerHTML = h; s.setAttribute('data-h', h); }
+    s.value = curGrp() ? GRP.cur : '';
+    $('grpStar').classList.toggle('on', L.some(function (f) { return grpSyms(f).indexOf(ST.sel) >= 0; }));
+  }
+  function selectGroup(n) {
+    GRP.cur = n; grpCache();
+    var v = viewTickers();
+    if (v.length && v.indexOf(ST.sel) < 0) { ST.sel = v[0]; saveState(true); }
+    $('list').scrollTop = 0; renderAll();
+    v.forEach(function (t) { if (!DATA[t]) loadTicker(t).then(function () { renderList(); if (ST.sel === t) renderMain(); }); });
+    autoRefresh();
+  }
+  function grpDel(tk) {
+    var n = GRP.cur, left = 0;
+    return editGroups(function (s) {
+      var f = grpFind(s, n); if (!f) return '그룹이 없어졌습니다';
+      f.syms = f.syms.filter(function (x) { return x !== toJc(tk); });
+      left = s.folders.filter(function (g) { return g.syms.indexOf(toJc(tk)) >= 0; }).length;
+    }).then(function (ok) {
+      if (!ok) return;
+      var v = viewTickers(); if (ST.sel === tk) { ST.sel = v[0] || ST.tickers[0] || ''; saveState(true); renderAll(); }
+      toast('「' + n + '」에서 ' + tk + ' 뺐습니다' + (left ? '' : ' (다른 그룹에 없어 전체 목록에서도 빠집니다)'));
+    });
+  }
+  function grpMove(tk, target, after) {
+    var n = GRP.cur, f = curGrp(); if (!f) return;
+    function mv(g) {
+      var a = g.syms.filter(function (x) { return x !== toJc(tk); }), p = a.indexOf(toJc(target));
+      if (p < 0 || a.length === g.syms.length) return; a.splice(after ? p + 1 : p, 0, toJc(tk)); g.syms = a;
+    }
+    mv(f); editGroups(function (s) { var g = grpFind(s, n); if (!g) return '그룹이 없어졌습니다'; mv(g); });
+  }
+  // ☆ 지금 보는 종목을 어느 그룹에 넣을지 고르기
+  function openStar() {
+    var tk = ST.sel, L = grpList(); if (!tk) return;
+    if (!L.length) { toast('그룹을 아직 받지 못했습니다. 잠시 뒤 다시 눌러 주세요'); pullGroups(); return; }
+    $('grpTitle').textContent = '☆ ' + tk + ' — 그룹 선택'; $('grpSub').textContent = '체크한 그룹에 들어갑니다. 장원 차트에도 같이 반영됩니다.';
+    $('grpBody').innerHTML = L.map(function (f) { return '<label class="gck"><input type="checkbox" data-g="' + esc(f.name) + '"' + (grpSyms(f).indexOf(tk) >= 0 ? ' checked' : '') + '><span>' + esc(f.name) + '</span><small>' + grpSyms(f).length + '</small></label>'; }).join('');
+    $('grpSave').style.display = '';
+    $('grpSave').onclick = function () {
+      var on = {}, any = false;
+      Array.prototype.forEach.call($('grpBody').querySelectorAll('input[data-g]'), function (c) { on[c.getAttribute('data-g')] = c.checked; if (c.checked) any = true; });
+      if (!any) { toast('그룹을 하나 이상 선택하세요. 완전히 빼려면 목록의 ✕를 누르세요'); return; }
+      $('grpModal').classList.remove('show');
+      editGroups(function (s) {
+        s.folders.forEach(function (f) {
+          if (!(f.name in on)) return; var has = f.syms.indexOf(toJc(tk)) >= 0;
+          if (on[f.name] && !has) f.syms.push(toJc(tk)); else if (!on[f.name] && has) f.syms = f.syms.filter(function (x) { return x !== toJc(tk); });
+        });
+      }).then(function (ok) { if (ok) toast(tk + ' 그룹을 저장했습니다'); });
+    };
+    $('grpModal').classList.add('show');
+  }
+  // ⋯ 그룹 만들기·이름 바꾸기·순서·삭제
+  function openGrpMng() {
+    $('grpTitle').textContent = '관심종목 그룹 관리'; $('grpSub').textContent = '장원 차트와 같은 그룹을 씁니다. 바꾸면 PC·휴대폰·장원 차트에 함께 반영됩니다.';
+    $('grpSave').style.display = 'none'; drawMng(); $('grpModal').classList.add('show');
+  }
+  function drawMng() {
+    var L = grpList();
+    $('grpBody').innerHTML = '<div class="gnew"><input id="grpNew" maxlength="40" placeholder="새 그룹 이름"><button class="bp" data-a="new">만들기</button></div>' + L.map(function (f, i) {
+      return '<div class="grow" data-g="' + esc(f.name) + '"><input class="gnm" maxlength="40" value="' + esc(f.name) + '" title="이름을 고치고 Enter"><small>' + grpSyms(f).length + '종목</small><button data-a="up" title="위로"' + (i ? '' : ' disabled') + '>▲</button><button data-a="dn" title="아래로"' + (i < L.length - 1 ? '' : ' disabled') + '>▼</button><button data-a="del" title="그룹 삭제">✕</button></div>';
+    }).join('');
+  }
+  function mngAct(a, n, el) {
+    var nm, p;
+    if (a === 'new') {
+      nm = $('grpNew').value.trim(); if (!nm) { $('grpNew').focus(); return; }
+      p = editGroups(function (s) { if (grpFind(s, nm)) return '같은 이름의 그룹이 있습니다'; if (s.folders.length >= 40) return '그룹은 40개까지 만들 수 있습니다'; s.folders.push({ name: nm, syms: [] }); });
+    } else if (a === 'ren') {
+      nm = el.value.trim(); if (!nm || nm === n) { el.value = n; return; }
+      p = editGroups(function (s) { if (grpFind(s, nm)) return '같은 이름의 그룹이 있습니다'; var f = grpFind(s, n); if (!f) return '그룹이 없어졌습니다'; f.name = nm; if (GRP.cur === n) GRP.cur = nm; });
+    } else if (a === 'up' || a === 'dn') {
+      p = editGroups(function (s) {
+        var V = s.folders.filter(function (f) { return !isDemo(f); }), i = V.indexOf(grpFind(s, n)), o = V[i + (a === 'up' ? -1 : 1)]; if (i < 0 || !o) return;
+        var x = s.folders.indexOf(V[i]), y = s.folders.indexOf(o), t = s.folders[x]; s.folders[x] = o; s.folders[y] = t;
+      });
+    } else if (a === 'del') {
+      if (grpList().length < 2) { toast('마지막 그룹은 삭제할 수 없습니다'); return; }
+      var f0 = grpFind(GRP.st, n), only = f0.syms.filter(function (x) { return !GRP.st.folders.some(function (g) { return g !== f0 && g.syms.indexOf(x) >= 0; }); }).length;
+      if (el.getAttribute('data-sure') !== '1') {
+        el.setAttribute('data-sure', '1'); el.textContent = '삭제 확인'; el.classList.add('sure');
+        toast(!only ? '한 번 더 누르면 그룹만 삭제됩니다 (종목은 다른 그룹에 남음)' : only > 15 ? '한 번 더 누르면 삭제됩니다. 이 그룹에만 있는 ' + only + '종목은 「천기누설 추가」 그룹으로 옮겨집니다' : '한 번 더 누르면 삭제됩니다. 이 그룹에만 있는 ' + only + '종목은 두 차트에서도 빠집니다'); return;
+      }
+      p = editGroups(function (s) { s.folders = s.folders.filter(function (f) { return f.name !== n; }); });
+    }
+    if (p) { $('grpBody').classList.add('wait'); p.then(function () { $('grpBody').classList.remove('wait'); drawMng(); renderAll(); }); }
+  }
+  function initGroups() {
+    $('grpSel').onchange = function () { selectGroup(this.value); this.blur(); };
+    $('grpStar').onclick = openStar; $('grpMng').onclick = openGrpMng;
+    $('grpClose').onclick = function () { $('grpModal').classList.remove('show'); };
+    $('grpBody').addEventListener('click', function (e) { var b = e.target.closest('button[data-a]'); if (!b) return; var r = b.closest('.grow'); mngAct(b.getAttribute('data-a'), r && r.getAttribute('data-g'), b); });
+    $('grpBody').addEventListener('keydown', function (e) { if (e.key !== 'Enter' || e.isComposing) return; if (e.target.id === 'grpNew') mngAct('new'); else if (e.target.classList.contains('gnm')) e.target.blur(); });
+    $('grpBody').addEventListener('change', function (e) { if (e.target.classList.contains('gnm')) mngAct('ren', e.target.closest('.grow').getAttribute('data-g'), e.target); });
+    renderGrpBar();
   }
 
   // ------------------------------------------------------------ 시세
@@ -1581,7 +1747,7 @@ table.sig,table.cmp{font-size:11.5px}
     catch (e) { d.R = null; d.err = '분석 오류: ' + e.message; }
   }
   function loadAll() {
-    var queue = ST.tickers.slice(), running = 0;
+    var vw = viewTickers().filter(function (t) { return ST.tickers.indexOf(t) >= 0; }), queue = vw.concat(ST.tickers.filter(function (t) { return vw.indexOf(t) < 0; })), running = 0;   // 지금 보는 그룹부터
     $('updText').textContent = '시세 불러오는 중…';
     return fetchQuotes(ST.tickers.slice()).then(function () {
       return new Promise(function (resolve) {
@@ -1625,7 +1791,7 @@ table.sig,table.cmp{font-size:11.5px}
   function renderList() {
     if (dragTk) { listDirty = true; return; }
     var el = $('list'), html = '';
-    ST.tickers.forEach(function (tk) {
+    viewTickers().forEach(function (tk) {
       var d = DATA[tk] || {}, badge, px = '';
       if (d.loading) badge = '<span class="badge b-load">불러오는 중</span>';
       else if (d.err) badge = '<span class="badge b-err" title="' + esc(d.err) + '">오류</span>';
@@ -1636,10 +1802,11 @@ table.sig,table.cmp{font-size:11.5px}
         var b = d.bars, chg = (b[b.length - 1].c / b[b.length - 2].c - 1) * 100;
         px = fmt(s.price) + '<small class="' + (chg >= 0 ? 'up' : 'dn') + '">' + sgn(chg) + (s.stage ? ' · ' + s.stage + '단계' : '') + '</small>';
       } else badge = '<span class="badge b-load">대기</span>';
-      html += '<div class="wi' + (tk === ST.sel ? ' on' : '') + '" draggable="true" title="마우스로 끌어서 순서 변경" data-tk="' + esc(tk) + '"><span class="grip">⋮⋮</span><span class="tk">' + boxDotHtml(tk) + esc(tk) + (d.R && d.R.summary && d.R.summary.wideBox && d.R.S.method !== 'nova' ? '<span class="wd" title="박스 폭 ' + d.R.summary.boxWidth.toFixed(0) + '% — 예약 매수 보류">⚠</span>' : '') + '</span>' + badge + '<span class="px">' + px + '</span><button class="del" title="목록에서 삭제" data-del="' + esc(tk) + '">✕</button></div>';
+      html += '<div class="wi' + (tk === ST.sel ? ' on' : '') + '" draggable="true" title="마우스로 끌어서 순서 변경" data-tk="' + esc(tk) + '"><span class="grip">⋮⋮</span><span class="tk">' + boxDotHtml(tk) + esc(tk) + (d.R && d.R.summary && d.R.summary.wideBox && d.R.S.method !== 'nova' ? '<span class="wd" title="박스 폭 ' + d.R.summary.boxWidth.toFixed(0) + '% — 예약 매수 보류">⚠</span>' : '') + '</span>' + badge + '<span class="px">' + px + '</span><button class="del" title="' + (curGrp() ? '이 그룹에서 빼기' : '목록에서 삭제 (모든 그룹)') + '" data-del="' + esc(tk) + '">✕</button></div>';
     });
-    if (!ST.tickers.length) html = '<div style="padding:16px;color:#6b7280;font-size:13px">위 입력창에 티커를 넣고 추가하세요.</div>';
+    if (!html) html = '<div style="padding:16px;color:#6b7280;font-size:13px">' + (curGrp() ? '이 그룹은 비어 있습니다. ' : '') + '위 입력창에 티커를 넣고 추가하세요.</div>';
     el.innerHTML = html;
+    renderGrpBar();
     renderStrip();
   }
   // 현재 시점(마지막 종가) 매수·매도 %와 보유 비중
@@ -1660,7 +1827,7 @@ table.sig,table.cmp{font-size:11.5px}
   function renderStrip() {
     var st = $('tkStrip'); if (!st) return;
     var h = '';
-    ST.tickers.forEach(function (tk) {
+    viewTickers().forEach(function (tk) {
       var d = DATA[tk] || {}, lab = d.loading ? '…' : d.err ? '오류' : '', cls = 'c-wait';
       if (d.R && d.R.summary) {
         var cs0 = d.R.S.method === 'nova' ? d.R.csum : d.R.S.method === 'fusion' ? d.R.fcsum : null;
@@ -1682,17 +1849,25 @@ table.sig,table.cmp{font-size:11.5px}
     if (!validTicker(tk)) { $('addMsg').textContent = '티커 형식이 올바르지 않습니다 (예: LLY, BRK-B)'; return; }
     $('addInp').value = '';
     ST.sel = tk;                                   // [수정1] 입력 즉시 선택
-    if (ST.tickers.indexOf(tk) < 0) ST.tickers.push(tk);
-    saveState(); setView('chart'); renderAll();    // [수정1] 차트 영역을 바로 그 종목으로 전환
-    if (DATA[tk] && DATA[tk].R) return;            // 이미 받은 종목은 여기서 끝(즉시 표시)
+    var g = curGrp() ? GRP.cur : '', isNew = ST.tickers.indexOf(tk) < 0;
+    function toGrp() {                             // 그룹을 보는 중에 추가하면 그 그룹에 넣음 (v1.5.0)
+      if (!g) return Promise.resolve(true);
+      return editGroups(function (s) { var f = grpFind(s, g); if (!f) return '그룹이 없어졌습니다'; if (f.syms.indexOf(toJc(tk)) < 0) f.syms.push(toJc(tk)); });
+    }
+    if (isNew) ST.tickers.push(tk);
+    saveState(!!g || !isNew); setView('chart'); renderAll();    // [수정1] 차트 영역을 바로 그 종목으로 전환
+    if (DATA[tk] && DATA[tk].R) { toGrp().then(function (ok) { if (ok && g) toast('「' + g + '」에 ' + tk + ' 추가했습니다'); if (isNew) saveState(); }); return; }            // 이미 받은 종목은 여기서 끝(즉시 표시)
     loadTicker(tk).then(function () {
       if (DATA[tk] && DATA[tk].err) {
         ST.tickers = ST.tickers.filter(function (x) { return x !== tk; });
         $('addMsg').textContent = tk + ' 불러오기 실패: ' + DATA[tk].err;
         delete DATA[tk];
-        if (ST.sel === tk) ST.sel = ST.tickers[0] || '';
-      } else toast(tk + ' 추가했습니다' + (DATA[tk].src && DATA[tk].src !== '천기누설 수집' ? ' (' + DATA[tk].src + ' 데이터)' : ''));
-      saveState(); renderAll();
+        if (ST.sel === tk) ST.sel = viewTickers()[0] || ST.tickers[0] || '';
+        saveState(!!g); renderAll(); return;
+      }
+      toast((g ? '「' + g + '」에 ' : '') + tk + ' 추가했습니다' + (DATA[tk].src && DATA[tk].src !== '천기누설 수집' ? ' (' + DATA[tk].src + ' 데이터)' : ''));
+      renderAll();
+      toGrp().then(function () { saveState(); });   // 그룹에 먼저 넣은 뒤 전체 목록 저장 (서버 연동이 다른 그룹에 또 넣지 않게)
     });
   }
   function clearDropMarks() {
@@ -1726,6 +1901,7 @@ table.sig,table.cmp{font-size:11.5px}
       var it = list.querySelector('.drop-before,.drop-after');
       if (it) {
         var target = it.getAttribute('data-tk'), after = it.classList.contains('drop-after');
+        if (curGrp()) { grpMove(dragTk, target, after); clearDropMarks(); return; }
         var arr = ST.tickers.filter(function (x) { return x !== dragTk; });
         var pos = arr.indexOf(target);
         if (pos >= 0) {
@@ -1744,6 +1920,7 @@ table.sig,table.cmp{font-size:11.5px}
     });
   }
   function delTicker(tk) {
+    if (curGrp()) { grpDel(tk); return; }
     ST.tickers = ST.tickers.filter(function (x) { return x !== tk; });
     delete DATA[tk];
     if (ST.sel === tk) ST.sel = ST.tickers[0] || '';
@@ -2366,7 +2543,7 @@ table.sig,table.cmp{font-size:11.5px}
     });
     if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js'); } catch (e) { } }
     if (!window.LightweightCharts || !E) { document.body.innerHTML = '<p style="padding:30px">차트 라이브러리를 불러오지 못했습니다.</p>'; return; }
-    $('addBtn').onclick = addTicker;
+    $('addBtn').onclick = addTicker; initGroups();
     $('addInp').addEventListener('keydown', function (e) { if (e.key === 'Enter') addTicker(); });
     initListDrag();
     $('list').addEventListener('click', function (e) {
@@ -2375,7 +2552,7 @@ table.sig,table.cmp{font-size:11.5px}
       var it = e.target.closest ? e.target.closest('.wi') : null;
       if (it) { ST.sel = it.getAttribute('data-tk'); saveState(true); setView('chart'); renderAll(); }
     });
-    $('refreshBtn').onclick = function () { pullSync(true).then(function () { renderAll(); return loadAll(); }); };
+    $('refreshBtn').onclick = function () { pullGroups(); pullSync(true).then(function () { renderAll(); return loadAll(); }); };
     $('setBtn').onclick = openSettings;
     Array.prototype.forEach.call(document.querySelectorAll('#modeBar .mbtn'), function (el) { el.onclick = function () { setMethod(el.getAttribute('data-m')); }; });
     $('rulesBtn').onclick = openRules;
@@ -2384,7 +2561,7 @@ table.sig,table.cmp{font-size:11.5px}
     $('setClose').onclick = function () { $('setModal').classList.remove('show'); };
     $('rulesClose').onclick = function () { $('rulesModal').classList.remove('show'); };
     Array.prototype.forEach.call(document.querySelectorAll('.modal'), function (m) { m.addEventListener('click', function (e) { if (e.target === m) m.classList.remove('show'); }); });
-    loadState().then(function () { return pullSync(true); }).then(function () {
+    loadState().then(function () { pullGroups(); return pullSync(true); }).then(function () {
       renderAll();
       return loadAll();
     }).then(function () {
@@ -2396,7 +2573,7 @@ table.sig,table.cmp{font-size:11.5px}
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  window.__app = { ST: ST, DATA: DATA };
+  window.__app = { ST: ST, DATA: DATA, GRP: GRP };
 })();
 </script>
 </body>
