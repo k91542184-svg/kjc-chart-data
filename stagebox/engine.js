@@ -9,7 +9,8 @@
 
   var DEFAULTS = {
     darvasK: 3,          // 박스 확정에 필요한 일수
-    chasePct: 5,         // 상단 위 이 % 이내까지만 '돌파 유효(매수 가능)'
+    chasePct: 9,         // 상단 위 이 % 이내까지만 '돌파 유효(매수 가능)' — 특강 영상 봇: EBAY +8.2% 유효 · BTI +10.3% 지난 돌파 (경계는 그 사이)
+    chasePctV: 1,        // 이전 기본값 5 → 9 자동 변경 표시
     nearPct: 3,          // 하단 위 이 % 이내 = 하단 근접
     lowStopPct: 1,       // 저점매수 손절 = 하단 아래 이 %
     volStrong: 2.0,      // 50일 평균 대비 이 배 이상 = 기준 충족
@@ -66,6 +67,8 @@
     for (i = 0; i < fl.length; i++) o[fl[i]] = Math.max(0, num(o[fl[i]], DEFAULTS[fl[i]]));
     if (!(s && s.stochLowV) && o.stochLow === 25) o.stochLow = 20; // v1.2.3: 이전 기본값 25 → 천기누설 기준 20
     o.stochLowV = 1;
+    if (!(s && s.chasePctV) && o.chasePct === 5) o.chasePct = 9; // 이전 기본값 5 → 영상 봇과 맞는 9 (직접 바꾼 값은 그대로)
+    o.chasePctV = 1;
     if (!SPLITS[o.split]) o.split = DEFAULTS.split;
     if (o.maType !== 'EMA') o.maType = 'SMA';
     if (o.candleMode !== 'ha') o.candleMode = 'std';
@@ -131,6 +134,22 @@
     return out;
   }
 
+  // 배당 조정: 배당락일(ex-date) 전 봉의 시·고·저·종가에 (1 − 배당금 ÷ 배당락 전날 종가)를 곱함 (Yahoo 수정종가와 같은 방식)
+  // 특강 영상 봇(BTI 박스 상단 54.39 · MU·BTI EMA · LLY·NVDA·META 30주선)은 배당 조정 가격으로 계산됨. div = [[날짜, 배당금], ...]
+  function applyDividends(b, div) {
+    if (!b || !b.length || !div || !div.length) return b;
+    var dv = div.filter(function (x) { return x && x[1] > 0 && x[0] > b[0].t && x[0] <= b[b.length - 1].t; }).sort(function (x, y) { return x[0] < y[0] ? -1 : 1; });
+    if (!dv.length) return b;
+    var out = new Array(b.length), f = 1, k = dv.length - 1;
+    for (var i = b.length - 1; i >= 0; i--) {
+      while (k >= 0 && b[i].t < dv[k][0]) { if (dv[k][1] < b[i].c) f *= 1 - dv[k][1] / b[i].c; k--; }
+      if (f === 1) { out[i] = b[i]; continue; }
+      var y = {}; for (var q in b[i]) y[q] = b[i][q];
+      y.o = b[i].o * f; y.h = b[i].h * f; y.l = b[i].l * f; y.c = b[i].c * f; out[i] = y;
+    }
+    return out;
+  }
+
   // Darvas 박스 목록. 각 박스: top, bottom, ti(상단일), bi(하단일), ci(확정일)
   // pend(선택): 날마다 '형성 중 박스' — 상단은 확정(K일 미돌파), 하단은 아직 K일이 안 지난 잠정 저점
   // 규칙: ① 고점이 K일 동안 안 깨지면 상단 확정 ② 하단은 '상단 확정일'부터 찾기 시작 ③ 하단을 찾는 동안 가격이 상단을 넘어도 상단은 그대로
@@ -173,6 +192,9 @@
     var k = smaNull(fast, sm), d = smaNull(k, dn);
     return { k: k, d: d };
   }
+
+  // 오늘 새 박스가 확정돼 기준 박스가 바뀌었으면 전날까지의 박스를 돌려줌 (안 바뀌었으면 null)
+  function prevBox(boxes, boxAt, i) { var a = i > 0 ? boxAt[i - 1] : -1; return a >= 0 && a !== boxAt[i] ? boxes[a] : null; }
 
   function volGrade(r, S) {
     if (r == null) return { code: 'na', text: '거래량 정보 없음' };
@@ -268,7 +290,8 @@
     boxes.forEach(function (bx) { bx.width = (bx.top / bx.bottom - 1) * 100; bx.wide = bx.width > S.maxBoxPct; });
     R.half = bars.map(function (x) { return isHalfDay(x.t); });
 
-    // 신호 시뮬레이션
+      // 신호 시뮬레이션
+    // 전날까지 확정돼 있던 박스(예약 주문이 걸려 있던 가격)가 오늘 새 박스로 바뀐 날에도 그 상단 돌파·하단 이탈을 놓치지 않는다 (META 2026-09-04)
     var tr = SPLITS[S.split], ev = [], hold = false, stop = null, rem = 0, sold = 0, entry = null, lowArmed = true, lowStop = null;
     var posArr = new Array(n);
     for (i = 1; i < n; i++) {
@@ -277,7 +300,9 @@
       if (!bx) continue;
       var c = bars[i].c, pc = bars[i - 1].c, vr = volRatio[i], top = bx.top, bot = bx.bottom;
       var intra = S.basis === 'intraday', hiP = intra ? bars[i].h : c, loP = intra ? bars[i].l : c, op = bars[i].o;
-      var exited = false, cond = false;
+      var exited = false, cond = false, obx = prevBox(boxes, boxAt, i);
+      if (obx && hiP > obx.top && pc <= obx.top) { bx = obx; top = obx.top; }   // 전날 박스 상단 돌파
+      if (obx && loP < obx.bottom && pc >= obx.bottom) bot = obx.bottom;        // 전날 박스 하단 이탈
       var okStage = S.stageFilter !== 'only2' || stage[i] === 2;
       if (hold) {
         if (entry === 'low' && lowStop != null) {
@@ -328,13 +353,22 @@
   // ---------------------------------------------------------------- 천기누설 (폴더 매뉴얼 5-1): 종가가 EMA 3선(8·13·21)을 하나 뚫고 올라설 때마다
   // 분할 비율(532·334·333)만큼 매수, 하나 깨질 때마다 같은 비율만큼 매도 → 비중 = 종가가 위에 있는 선 수(0~3개)의 누적 비율
   function chunCum(S) { var tr = SPLITS[S.split]; return [0, tr[0], tr[0] + tr[1], 1]; }
+  // 선 이탈 뒤 남는 비중. 532: 노바 설명대로 나올 때도 5·3·2 — 첫 이탈 50%, 두 번째 30%, 세 번째 20% 매도 (100 → 50 → 20 → 0%)
+  // 334·333: 노바 봇 카드처럼 위에 남은 선 수의 누적 비중 (334: 100 → 60 → 30 → 0%). k = 마지막 매수 뒤 이미 이탈한 선 수, m = 이번에 이탈한 선 수, cnt = 위에 남은 선 수
+  function sellTo(S, pos, cnt, k, m) {
+    if (cnt <= 0) return 0;
+    if (S.split !== '532') return Math.min(pos, chunCum(S)[cnt]);
+    var tr = SPLITS['532'];
+    for (var j = k; j < k + m; j++) pos -= j < 3 ? tr[j] : pos;
+    return pos > 1e-9 ? pos : 0;
+  }
   function pctTxt(f) { return Math.round(f * 100) + '%'; }
   function simNova(R, S) {
-    var b = R.bars, n = R.n, P = R.novaPeriods, cum = chunCum(S), ev = [], pos = 0, prev = null, cntArr = new Array(n);
+    var b = R.bars, n = R.n, P = R.novaPeriods, cum = chunCum(S), ev = [], pos = 0, prev = null, brk = 0, cntArr = new Array(n);
     for (var i = 0; i < n; i++) {
       var e = [R.nema[0][i], R.nema[1][i], R.nema[2][i]];
       if (e[0] == null || e[1] == null || e[2] == null) { cntArr[i] = null; continue; }
-      var c = b[i].c, g0 = R.gc[i], cnt = 0, k;   // c = 체결가(실제 종가), g0 = 선 판정 기준가
+      var tgt, c = b[i].c, g0 = R.gc[i], cnt = 0, k;   // c = 체결가(실제 종가), g0 = 선 판정 기준가
       for (k = 0; k < 3; k++) if (g0 > e[k]) cnt++;
       cntArr[i] = cnt;
       if (prev === null) { prev = cnt; continue; }   // 데이터 시작 시점에 이미 위에 있던 선은 '돌파'로 보지 않음
@@ -349,34 +383,34 @@
         var amt = cum[cnt] - pos;
         ev.push({ i: i, type: 'CB', act: pos > 1e-9 ? 'add' : 'buy', unit: amt, price: c, cnt: cnt,
           text: R.gName + '가 ' + (up.length ? up.join('·') : '선') + ' 위로 — ' + pctTxt(amt) + ' 매수 · 3선 중 ' + cnt + '개 위 → 비중 ' + pctTxt(cum[cnt]) });
-        pos = cum[cnt];
-      } else if (cnt < prev && cum[cnt] < pos - 1e-9) {
-        var sell = pos - cum[cnt];
-        if (cum[cnt] <= 1e-9) {
-          ev.push({ i: i, type: 'CX', act: 'exit', price: c, cnt: cnt, text: R.gName + '가 ' + (dn.length ? dn.join('·') : '선') + ' 아래로 — 3선 모두 아래 → 남은 ' + pctTxt(pos) + ' 전량 매도' });
+        pos = cum[cnt]; brk = 0;
+      } else if (cnt < prev && pos > 1e-9 && (tgt = sellTo(S, pos, cnt, brk, prev - cnt)) < pos - 1e-9) {
+        var sell = pos - tgt; brk += prev - cnt;
+        if (tgt <= 1e-9) {
+          ev.push({ i: i, type: 'CX', act: 'exit', price: c, cnt: cnt, text: R.gName + '가 ' + (dn.length ? dn.join('·') : '선') + ' 아래로 — ' + (cnt ? '3선 중 ' + cnt + '개 위' : '3선 모두 아래') + ' → 남은 ' + pctTxt(pos) + ' 전량 매도' });
           pos = 0;
         } else {
           ev.push({ i: i, type: 'CS', act: 'sell', frac: sell / pos, fracCur: true, unit: sell, price: c, cnt: cnt,
-            text: R.gName + '가 ' + (dn.length ? dn.join('·') : '선') + ' 아래로 — ' + pctTxt(sell) + ' 매도 · 3선 중 ' + cnt + '개 위 → 비중 ' + pctTxt(cum[cnt]) });
-          pos = cum[cnt];
+            text: R.gName + '가 ' + (dn.length ? dn.join('·') : '선') + ' 아래로 — ' + pctTxt(sell) + ' 매도 · 3선 중 ' + cnt + '개 위 → 비중 ' + pctTxt(tgt) });
+          pos = tgt;
         }
       }
       prev = cnt;
     }
     R.cCnt = cntArr;
-    return { events: ev, state: { hold: pos > 1e-9, rem: pos, cnt: prev } };
+    return { events: ev, state: { hold: pos > 1e-9, rem: pos, cnt: prev, brk: brk } };
   }
 
   // ---------------------------------------------------------------- 융합②·③ (v1.3.0): 매수·매도 신호는 천기누설(532) 기준
   // ② 첫 매수 = Stage Box 상단 돌파 또는 하단 근접 + 스토캐스틱 저점 (100%) → 이후 천기누설 532: 선 이탈마다 비중 축소, 선 재돌파 시 다시 채움, 3선 모두 아래 = 전량
   // ③ 천기누설 신호 그대로 + 보유 중 박스 하단을 위에서 아래로 이탈하면 전량 손절
   function simChunVar(R, S, v) {
-    var b = R.bars, n = R.n, P = R.novaPeriods, cum = chunCum(S), ev = [], pos = 0, prev = null;
+    var b = R.bars, n = R.n, P = R.novaPeriods, cum = chunCum(S), ev = [], pos = 0, prev = null, brk = 0;
     var boxes = R.boxes, boxAt = R.boxAt, stage = R.stage, intra = S.basis === 'intraday', lowArmed = true, lowStop = null;
     for (var i = 0; i < n; i++) {
       var e = [R.nema[0][i], R.nema[1][i], R.nema[2][i]];
       if (e[0] == null || e[1] == null || e[2] == null) continue;
-      var c = b[i].c, g0 = R.gc[i], cnt = 0, k;   // c = 체결가(실제 종가), g0 = 선 판정 기준가
+      var tgt, c = b[i].c, g0 = R.gc[i], cnt = 0, k;   // c = 체결가(실제 종가), g0 = 선 판정 기준가
       for (k = 0; k < 3; k++) if (g0 > e[k]) cnt++;
       if (prev === null) { prev = cnt; continue; }
       var pc = b[i - 1].c, gp = R.gc[i - 1], up = [], dn = [];
@@ -398,7 +432,8 @@
       }
       // ③ 박스 하단 손절: 보유 중, 전날 종가가 하단 위였는데 오늘 하단 아래로
       if (v === '3' && pos > 1e-9 && bx) {
-        var loP = intra ? b[i].l : c, bot = bx.bottom;
+        var loP = intra ? b[i].l : c, bot = bx.bottom, obd = prevBox(boxes, boxAt, i);
+        if (obd && pc >= obd.bottom && loP < obd.bottom) bot = obd.bottom;   // 전날 박스 하단 이탈
         if (pc >= bot && loP < bot) {
           ev.push({ i: i, type: 'BD', act: 'exit', price: intra ? Math.min(bot, op) : c, level: bot, text: '박스 하단 ' + fmt(bot) + ' 이탈 — 남은 ' + pctTxt(pos) + ' 전량 손절 (융합③)' });
           pos = 0; done = true;
@@ -408,12 +443,13 @@
       if (!done && v === '2' && pos <= 1e-9) {
         var cond = false;
         if (bx) {
-          var top = bx.top, hiP = intra ? b[i].h : c, okStage = S.stageFilter !== 'only2' || stage[i] === 2, vr = R.volRatio[i];
-          if (hiP > top && pc <= top && okStage) {
+          var top = bx.top, hiP = intra ? b[i].h : c, okStage = S.stageFilter !== 'only2' || stage[i] === 2, vr = R.volRatio[i], obu = prevBox(boxes, boxAt, i);
+          var bt = obu && hiP > obu.top && pc <= obu.top ? obu : bx, btop = bt.top;   // 전날 박스 상단 돌파 포함
+          if (hiP > btop && pc <= btop && okStage) {
             var g = volGrade(vr, S);
-            ev.push({ i: i, type: 'BO', act: 'buy', unit: 1, price: intra ? Math.max(top, op) : c, level: top, vol: vr, grade: g.code, stage: stage[i], wide: bx.wide, half: R.half[i],
-              text: '박스 상단 ' + fmt(top) + ' 돌파 — 100% 매수 (이후 천기누설 532 관리) · 3선 중 ' + cnt + '개 위 · 거래량 ' + fmtR(vr) + ' ' + g.text });
-            pos = 1; done = true; lowStop = null;
+            ev.push({ i: i, type: 'BO', act: 'buy', unit: 1, price: intra ? Math.max(btop, op) : c, level: btop, vol: vr, grade: g.code, stage: stage[i], wide: bt.wide, half: R.half[i],
+              text: '박스 상단 ' + fmt(btop) + ' 돌파 — 100% 매수 (이후 천기누설 532 관리) · 3선 중 ' + cnt + '개 위 · 거래량 ' + fmtR(vr) + ' ' + g.text });
+            pos = 1; brk = 0; done = true; lowStop = null;
           } else if (okStage) {
             var pb = R.pend[i], lbot, ltop, lpend;
             if (pb && pb.bi < i) { lbot = pb.bottom; ltop = pb.top; lpend = true; } else { lbot = bx.bottom; ltop = top; lpend = false; }
@@ -424,7 +460,7 @@
                 lowStop = lbot * (1 - S.lowStopPct / 100);
                 ev.push({ i: i, type: 'LOW', act: 'buy', unit: 1, price: c, level: lbot, stage: stage[i], pend: lpend,
                   text: (lpend ? '형성 중 박스 잠정 하단 ' + fmt(lbot) + ' ' : '하단 ' + fmt(lbot) + ' ') + '근접(+' + ((c - lbot) / lbot * 100).toFixed(1) + '%) + 스토캐스틱 ' + kk.toFixed(0) + ' — 100% 매수 (이후 천기누설 532 관리) · 3선 중 ' + cnt + '개 위 · 손절 ' + fmt(lowStop) });
-                pos = 1; done = true;
+                pos = 1; brk = 0; done = true;
               }
             }
           }
@@ -439,23 +475,23 @@
           var amt = cum[cnt] - pos;
           ev.push({ i: i, type: 'CB', act: pos > 1e-9 ? 'add' : 'buy', unit: amt, price: c, cnt: cnt,
             text: R.gName + '가 ' + (up.length ? up.join('·') : '선') + ' 위로 — ' + pctTxt(amt) + ' 매수 · 3선 중 ' + cnt + '개 위 → 비중 ' + pctTxt(cum[cnt]) });
-          pos = cum[cnt];
-        } else if (cnt < prev && cum[cnt] < pos - 1e-9) {
-          var sell = pos - cum[cnt];
-          if (cum[cnt] <= 1e-9) {
-            ev.push({ i: i, type: 'CX', act: 'exit', price: c, cnt: cnt, text: R.gName + '가 ' + (dn.length ? dn.join('·') : '선') + ' 아래로 — 3선 모두 아래 → 남은 ' + pctTxt(pos) + ' 전량 매도' });
+          pos = cum[cnt]; brk = 0;
+        } else if (cnt < prev && pos > 1e-9 && (tgt = sellTo(S, pos, cnt, brk, prev - cnt)) < pos - 1e-9) {
+          var sell = pos - tgt; brk += prev - cnt;
+          if (tgt <= 1e-9) {
+            ev.push({ i: i, type: 'CX', act: 'exit', price: c, cnt: cnt, text: R.gName + '가 ' + (dn.length ? dn.join('·') : '선') + ' 아래로 — ' + (cnt ? '3선 중 ' + cnt + '개 위' : '3선 모두 아래') + ' → 남은 ' + pctTxt(pos) + ' 전량 매도' });
             pos = 0;
           } else {
             ev.push({ i: i, type: 'CS', act: 'sell', frac: sell / pos, fracCur: true, unit: sell, price: c, cnt: cnt,
-              text: R.gName + '가 ' + (dn.length ? dn.join('·') : '선') + ' 아래로 — ' + pctTxt(sell) + ' 매도 · 3선 중 ' + cnt + '개 위 → 비중 ' + pctTxt(cum[cnt]) });
-            pos = cum[cnt];
+              text: R.gName + '가 ' + (dn.length ? dn.join('·') : '선') + ' 아래로 — ' + pctTxt(sell) + ' 매도 · 3선 중 ' + cnt + '개 위 → 비중 ' + pctTxt(tgt) });
+            pos = tgt;
           }
         }
       }
       prev = cnt;
     }
     ev.forEach(function (x) { if (x.type === 'BO' || x.type === 'LOW') x.offStage = S.stageFilter !== 'off' && x.stage !== 2; });
-    return { events: ev, state: { hold: pos > 1e-9, rem: pos, cnt: prev, lowStop: pos > 1e-9 ? lowStop : null } };
+    return { events: ev, state: { hold: pos > 1e-9, rem: pos, cnt: prev, brk: brk, lowStop: pos > 1e-9 ? lowStop : null } };
   }
 
   // 융합 ③·④ 카드용: 천기누설 상태(선택한 융합 시뮬레이션 기준) + 방식별 보완
@@ -669,11 +705,11 @@
     out.baseAbove = out.base != null ? c > out.base : null;
     var pos = sim.state.rem, t = out.today.map(function (x) { return x.type; });
     if (t.indexOf('CB') >= 0) { out.code = 'cbuy'; out.text = '매수 — 오늘 ' + out.today.filter(function (x) { return x.type === 'CB'; })[0].text; }
-    else if (t.indexOf('CX') >= 0) { out.code = 'cexit'; out.text = '전량 매도 — 오늘 ' + gn + '가 3선 모두 아래로'; }
+    else if (t.indexOf('CX') >= 0) { out.code = 'cexit'; out.text = '전량 매도 — 오늘 ' + gn + (out.cnt ? '가 선 이탈 (3선 중 ' + out.cnt + '개 위) — 남은 비중 모두 매도' : '가 3선 모두 아래로'); }
     else if (t.indexOf('CS') >= 0) { out.code = 'csell'; out.text = '일부 매도 — ' + out.today.filter(function (x) { return x.type === 'CS'; })[0].text; }
     else if (pos >= 1 - 1e-9) { out.code = 'cfull'; out.text = '100% 보유 — ' + (out.cnt === 3 ? gn + '가 3선 모두 위' : gn + '가 3선 중 ' + out.cnt + '개 위'); }
     else if (pos > 1e-9) { out.code = 'cpart'; out.text = '부분 보유 — 비중 ' + pctTxt(pos) + ' (3선 중 ' + out.cnt + '개 위)'; }
-    else { out.code = 'cout'; out.text = out.cnt ? '관망 — 3선 중 ' + out.cnt + '개 위 (데이터 시작 시점부터 위 · 새로 뚫는 선부터 매수)' : '관망 — ' + gn + '가 3선 모두 아래'; }
+    else { out.code = 'cout'; out.text = out.cnt ? '관망 — 3선 중 ' + out.cnt + '개 위 (' + (sim.events.length ? '이미 전량 매도' : '데이터 시작 시점부터 위') + ' · 새로 뚫는 선부터 매수)' : '관망 — ' + gn + '가 3선 모두 아래'; }
     out.label = CHUN_STATUS[out.code] + (out.code === 'cpart' ? ' ' + pctTxt(pos) : '');
     // 내일 종가 기준 가격: 높은 선부터
     var ord = [0, 1, 2].sort(function (x, y) { return e[y] - e[x]; });
@@ -681,7 +717,7 @@
       var v = e[k], ab = out.above[k];
       // 내일 종가가 v 바로 위/아래일 때 위에 있게 되는 선 수
       var cntAfter = e.filter(function (w, j) { return ab ? (j !== k && w < v) : (j === k || w < v); }).length;
-      out.levels.push({ k: k, p: P[k], v: v, above: ab, cntAfter: cntAfter, weight: cum[cntAfter] });
+      out.levels.push({ k: k, p: P[k], v: v, above: ab, cntAfter: cntAfter, weight: ab && pos > 1e-9 ? sellTo(S, pos, cntAfter, sim.state.brk || 0, out.cnt - cntAfter) : cum[cntAfter] });
     });
     var A = out.action;
     function px(v) { return fmt(v) + ' (' + sgn(pct(v, c)) + ')'; }
@@ -875,6 +911,6 @@
     return out;
   }
 
-  var API = { DEFAULTS: DEFAULTS, SPLITS: SPLITS, STAGE_TEXT: STAGE_TEXT, METHODS: METHODS, METHOD_DESC: METHOD_DESC, METHOD_ORDER: METHOD_ORDER, FUSION_VARS: FUSION_VARS, FUSION_SHORT: FUSION_SHORT, FUSION_DESC: FUSION_DESC, CMP_ORDER: CMP_ORDER, CMP_NAMES: CMP_NAMES, CMP_DESC: CMP_DESC, CHUN_STATUS: CHUN_STATUS, chunCum: chunCum, TRIMS: TRIMS, TRIM_TEXT: TRIM_TEXT, NOVA_STATUS: NOVA_STATUS, analyze: analyze, isHalfDay: isHalfDay, findBoxes: findBoxes, normSettings: normSettings, fmt: fmt, fmtR: fmtR, volGrade: volGrade, weekKey: weekKey, ema: ema, crossPrice: crossPrice, ledger: ledger, tradeStats: tradeStats };
+  var API = { DEFAULTS: DEFAULTS, SPLITS: SPLITS, STAGE_TEXT: STAGE_TEXT, METHODS: METHODS, METHOD_DESC: METHOD_DESC, METHOD_ORDER: METHOD_ORDER, FUSION_VARS: FUSION_VARS, FUSION_SHORT: FUSION_SHORT, FUSION_DESC: FUSION_DESC, CMP_ORDER: CMP_ORDER, CMP_NAMES: CMP_NAMES, CMP_DESC: CMP_DESC, CHUN_STATUS: CHUN_STATUS, chunCum: chunCum, sellTo: sellTo, TRIMS: TRIMS, TRIM_TEXT: TRIM_TEXT, NOVA_STATUS: NOVA_STATUS, analyze: analyze, applyDividends: applyDividends, isHalfDay: isHalfDay, findBoxes: findBoxes, normSettings: normSettings, fmt: fmt, fmtR: fmtR, volGrade: volGrade, weekKey: weekKey, ema: ema, crossPrice: crossPrice, ledger: ledger, tradeStats: tradeStats };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.BoxEngine = API;
 })(typeof window !== 'undefined' ? window : this);

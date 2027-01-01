@@ -23,7 +23,7 @@ async function load(tk) {
     try {
       const d = await load(tk);
       const all = d.rows.map(r => ({ t: r[0], o: r[1], h: Math.max(r[2], r[1], r[4]), l: Math.min(r[3], r[1], r[4]), c: r[4], v: r[5] || 0 }));
-      const bars = all.slice(-BARS);
+      const bars = E.applyDividends(all.slice(-BARS), d.div);   // 배당 조정 (영상 봇과 같은 기준)
       if (bars.length < 60) throw new Error('데이터 부족');
       const R = E.analyze(bars, S), s = R.summary, n = bars.length;
       dates.push(s.date);

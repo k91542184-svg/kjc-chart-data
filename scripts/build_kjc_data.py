@@ -27,6 +27,7 @@ TICKER_FILE = os.path.join(ROOT, "tickers.txt")
 PERIOD = "max"   # 상장 이후 전체 (2026-11-08 변경, 기존 6y)
 MAX_RETRY = 3
 SLEEP = 1.2
+DIVS = {}        # 티커 → 최근 배당 [[배당락일, 주당 배당금], ...] (천기누설 차트의 배당 조정용 — rows 는 그대로)
 
 
 def read_tickers():
@@ -51,6 +52,12 @@ def fetch(ticker):
             )
             if df is None or df.empty:
                 raise ValueError("빈 응답")
+
+            try:
+                dv = df["Dividends"]
+                DIVS[ticker] = [[i.strftime("%Y-%m-%d"), round(float(x), 6)] for i, x in dv[dv > 0].items()][-40:]
+            except Exception as e:  # noqa: BLE001
+                print(f"    · 배당 내역 없음(무시): {e}", file=sys.stderr)
 
             rows = []
             for idx, r in df.iterrows():
@@ -345,6 +352,7 @@ def main():
             "updated": now,
             "source": "yfinance (Yahoo Finance) · 액면분할 반영 · 배당 미반영",
             "fields": ["t", "o", "h", "l", "c", "v"],
+            "div": DIVS.get(tk, []),
             "rows": rows,
         })
         index.append({
