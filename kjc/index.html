@@ -376,6 +376,20 @@ select{font-family:inherit;font-size:12.5px;color:var(--ink);background:var(--pa
 .mt-ana .rb{display:flex;gap:5px}
 .mt-ana .rb button{width:56px;height:56px;border-radius:50%;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--surface);border:1.5px solid var(--accent)}
 .mt-ana .rb b{font-size:14px;line-height:1.1;color:var(--accent-ink)} .mt-ana .rb span{font-size:9px;color:var(--muted);line-height:1.2}
+/* (v1.2.0) 차트 흐름 */
+.flw{background:var(--surface);border:1px solid var(--rule-soft);border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;margin:0 0 12px;font-size:12.5px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.flw h3{margin:0;font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.flw h3 button{font-size:11.5px;padding:3px 9px;font-weight:600}
+.flw .fw-s{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;margin:9px 0 7px;color:var(--muted)}
+.flw .fw-s div{border-radius:8px;padding:6px 4px;text-align:center;font-size:11.5px;background:var(--surface-2);color:var(--ink-2)}
+.flw .fw-s b{display:block;font-size:14px}
+.flw .fw-s .u b,.flw li.u>i{color:var(--up)}.flw .fw-s .d b,.flw li.d>i{color:var(--down)}.flw .fw-s .u{box-shadow:inset 0 -3px var(--up)}.flw .fw-s .d{box-shadow:inset 0 -3px var(--down)}
+.flw p{margin:0 0 6px;color:var(--ink)}.flw .fw-f{background:var(--crit-wash);color:var(--crit);border-radius:7px;padding:6px 8px;font-weight:600}
+.flw ul{list-style:none;margin:0;padding:0}.flw li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 4px;padding:7px 0;border-top:1px solid var(--rule-soft)}
+.flw li>i{font-style:normal;font-weight:700;color:var(--muted)}
+.flw li b{display:block;font-size:12.5px}.flw li div div{color:var(--ink-2)}.flw .fw-w{color:var(--muted)!important;font-size:11.5px}
+.flw .st{color:var(--muted);font-size:11.5px;padding-left:15px;text-indent:-15px}.flw .st.y{color:var(--ink)}.flw .st i{font-style:normal;font-weight:700;display:inline-block;width:15px;text-indent:0}
+.flw.fold .fw-w,.flw.fold .st{display:none}
 .mt-strat{margin-top:10px;background:var(--panel);border:1px solid var(--rule-soft);border-radius:12px;padding:10px 12px;cursor:pointer}
 .mt-strat .st-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .mt-strat .st-h b{font-size:15px;color:var(--ink)}
@@ -565,7 +579,7 @@ body:not([data-lens="custom"]) .mctl .mind{display:none}
 <header class="top" data-pg="none">
   <div class="brand"><button id="toApp" class="primary" style="float:right;margin-left:12px">앱 화면으로</button>
     <h1>KJC 미국주식 판독 차트</h1>
-    <p>김종철 기법 엔진 — 매도 33패턴 · 매수 33패턴 · 텐베거 · Stage Box 자동 판정 · 최종 판단은 사용자가 합니다</p>
+    <p>차트 흐름을 먼저 읽고 매도 33패턴 · 매수 33패턴 · 텐베거 신호를 그 위에서 확인합니다 · 최종 판단은 사용자가 합니다</p>
   </div>
   <div class="srcnote">
     <div><b>이평</b> 30분·일·주봉 5·20·60·120·240 / 월봉 6·12·24·72</div>
@@ -664,7 +678,7 @@ body:not([data-lens="custom"]) .mctl .mind{display:none}
   <div id="mDaily" hidden></div>
   <div class="touchhint mobonly">한 손가락 좌우 끌기: 이동 · 두 손가락: 확대·축소 · 탭: 그 봉의 값 · 두 번 탭: 최근으로</div>
 </div>
-<aside id="curSide" data-pg="m:cur"><div id="mStratBox"></div><div id="mCoreBox"></div></aside>
+<aside id="curSide" data-pg="m:cur"><div id="flowBox"></div><div id="mStratBox"></div><div id="mCoreBox"></div></aside>
 </div>
 
 <details class="more" id="moreSec" data-pg="cur"><summary>상세 분석 <span class="hint">판독 카드 · 체크리스트 · 김종철 기법 판정 · 메모</span></summary>
@@ -680,7 +694,7 @@ body:not([data-lens="custom"]) .mctl .mind{display:none}
 
 <div id="kjcSec" data-pg="cur">
 <h2 class="sec">김종철 기법 판정</h2>
-<p class="seclede">학습한 강의(매도기법 33패턴 · 최적투자 33혁명 · 텐베거 특강 · 유튜브 강의)의 규칙을 일봉 종가 기준으로 계산합니다. <b>근사</b> 표시는 교재 정의가 그림·용어 수준이라 수치 가정을 넣은 항목입니다.</p>
+<p class="seclede">매도기법 33패턴 · 최적투자 33혁명(상·하) 상세 매뉴얼 · 텐베거 실습서의 조건을 일봉 종가 기준으로 계산합니다. 교재는 대부분 <b>모양과 순서</b>로 설명하므로 %와 봉 수는 모두 앱이 정한 값이고, 그 가운데 모양 자체를 단순하게 바꾼 항목에 <b>근사</b>를 붙였습니다. 신호 하나보다 위쪽 「차트 흐름」의 방향을 먼저 봅니다.</p>
 <div class="tabs" role="tablist">
   <button data-ktab="trend" aria-pressed="true">추세 · 조정</button>
   <button data-ktab="sell" aria-pressed="false">매도 33패턴</button>
@@ -742,6 +756,7 @@ body:not([data-lens="custom"]) .mctl .mind{display:none}
   아직 데이터가 없는 티커는 흐리게 표시되며, 자동으로 수집 목록에 전달되어 평일 13:40경(늦으면 다음 날 11:40경) 활성화됩니다. 그 전에는 CSV로 직접 넣어 쓰실 수 있습니다.</p>
   <p><b>30분봉.</b> 30분봉은 별도 데이터가 필요합니다. 자동 공급이 30분봉까지 올려주면 바로 그려지고, 그 전에는 시각이 붙은 CSV(<code>2026-09-04 09:30,...</code>)를 넣으면 그려집니다. 야후 기준 30분봉은 최근 60일까지만 제공되므로, 240선은 약 18거래일치가 쌓인 뒤부터 계산됩니다.</p>
   <p><b>캔들 색.</b> 미국식입니다 — <b>상승(종가≥시가)은 녹색, 하락은 적색</b>. 거래량 막대와 전고·전저 선도 같은 규칙을 따릅니다. 한국 HTS의 빨강=상승과 반대이니 주의하십시오.</p>
+  <p><b>차트 흐름.</b> 시장(5·20선), 월봉(6개월선·12개월 심리도), 60·240선, 20·60선, 5·20선(5TT → 20BC → 20턴), 전고점·전저점, 30분봉을 큰 것부터 차례로 읽습니다. 월봉·60/240·20/60의 합이 큰 흐름, 5/20·전고저·30분봉의 합이 작은 흐름이고, 큰 방향끼리 어긋나면 판단을 보류합니다. 합산 방식은 앱이 정한 것입니다. 과거 시험(137종목, 2012~2026년)에서는 흐름이 상승일 때 뒤 20일의 출렁임이 작았지만 수익이 더 높지는 않았습니다. 수익 예측이 아니라 신호를 어떤 비중으로 볼지 정하는 기준으로 쓰십시오.</p>
   <p><b>기법 엔진.</b> 패턴은 확정된 봉만으로 계산합니다. 봉우리·바닥은 좌우 봉(5선 3봉 · 20선 5봉 · 60선 8봉 · 가격 5봉)으로 확인하므로 그만큼 늦게 확정되고, 과거 신호가 미래 데이터로 바뀌지 않습니다. 같은 패턴은 10~20봉 안에서 한 번만 표시합니다. 미국 시장에는 상·하한가가 없어 상한가 패턴은 계산하지 않고, -7% 공략형·첫 하한가는 급등·급락일로 대체했습니다. 30분봉이 필요한 패턴(분봉 상방주·분봉 왕옥동자·분봉 매도형·투터치)은 최근 60일 30분봉으로 근사합니다. Stage Box의 박스와 스토캐스틱은 노바·천기누설 도구의 공식이 공개되지 않아 근사값이며, 박스는 직접 입력할 수 있습니다.</p>
   <p><b>녹색캔들(근사).</b> KJC 전용 녹색캔들은 산출식이 비공개라, 강의 정의(고점권 과열 구간의 추세전환 경고 캔들)를 「기준선 상승 + 고점권 + 과열(이격·심리도 75↑) + 음봉/긴 위꼬리」로 근사해 녹색으로 칠합니다. KJC 앱의 녹색캔들과 같은 결과가 아닐 수 있습니다. 핑크캔들은 구현하지 않았습니다.</p>
   <p><b>주의.</b> 모든 판정은 종가 기준이며 규칙을 기계적으로 적용한 결과입니다. 매매 지시가 아닙니다.</p>
@@ -795,7 +810,7 @@ function build(bars,opts){
   var X={n:n,bars:bars,o:o,h:h,l:l,c:c,v:v,m:m,P:P,body:body,ab:ab,vav:vav,
     rsi:rsi(c,14),st:stoch(h,l,c,14,3),atr:atr(h,l,c,14),monthly:!!opts.monthly};
   X.pv={};
-  [5,20,60,240].forEach(function(p){ if(!m[p])return; var w=p===5?3:(p===20?5:8);
+  [5,6,20,60,240].forEach(function(p){ if(!m[p])return; var w=p===6?2:(p===5?3:(p===20?5:8));
     X.pv[p]={w:w,hi:pivots(m[p],w,false),lo:pivots(m[p],w,true)};});
   X.ph=pivots(h,5,false); X.pl=pivots(l,5,true);
   return X;
@@ -839,86 +854,99 @@ var CAT=[
  {id:"S1-5",g:"sell",part:"Part 1 캔들",name:"음양음 저점 붕괴형",cond:"음·양·음, 마지막 음봉이 앞 음봉 종가 이탈",rule:"고점권 · 음-양-음, 마지막 종가 < 첫 음봉 종가, 종가 5선 아래",st:"auto"},
  {id:"S1-6",g:"sell",part:"Part 1 캔들",name:"석별형",cond:"장대양봉 - 작은캔들 - 장대음봉",rule:"고점권 · 장대양봉 → 작은 몸통(양봉 종가 위) → 장대음봉이 첫 양봉 몸통 절반 아래 마감",st:"auto"},
  {id:"S1-7",g:"sell",part:"Part 1 캔들",name:"5파동 음봉",cond:"5번째 파동 꼭대기의 음봉",rule:"5선의 상승 봉우리가 연속 높아지며 3번째(=5파) 봉우리에서 5선 하락 전환 + 음봉",st:"approx"},
- {id:"S2-1",g:"sell",part:"Part 2 이평선",name:"쌍봉 패턴",cond:"봉우리 두 개(M자) 뒤 기준선 이탈",rule:"최근 60봉 가격 봉우리 2개 높이 차 3% 이내 → 종가 20선 하향 이탈",st:"auto"},
+ {id:"S2-1",g:"sell",part:"Part 2 이평선",name:"쌍봉 패턴",cond:"봉우리 두 개(M자) 뒤 기준선 이탈",rule:"단기 쌍봉: 60봉 안 5선 봉우리 2개(두 번째가 +3%~-8%), 사이 골 3% 이상 → 종가 20선 하향 이탈. 시가까지 20선 아래면 「몸통 데드」, 아니면 「단순 데드」로 구분. 롱텀 쌍봉은 9가지 기법 7번에서 따로 판정",st:"auto"},
  {id:"S2-2",g:"sell",part:"Part 2 이평선",name:"하방 패턴",cond:"이탈 후 되돌림이 기준선에 막히고 재하락 (역N자)",rule:"20선 하락 중 · 아래에서 20선 터치 후 막힘 → 다음 봉 재하락",st:"auto"},
- {id:"S2-3",g:"sell",part:"Part 2 이평선",name:"마지막 파동",cond:"이동평균선이 그리는 5번째 파동",rule:"20선 봉우리가 연속 높아지며 3번째 봉우리에서 20선 하락 전환",st:"approx"},
- {id:"S2-4",g:"sell",part:"Part 2 이평선",name:"역할전환 패턴",cond:"이탈 → 재접근 → 재하락 3단계 (20·60·240)",rule:"최근 30봉 내 60선 또는 240선 이탈 → 고가가 그 선에 닿고 음봉으로 그 아래 마감",st:"auto"},
- {id:"S2-5",g:"sell",part:"Part 2 이평선",name:"ARAR크로스",cond:"AR 두 번 뒤 크로스 발생",rule:"5선이 20선에 두 번 붙었다(간격 0.6% 이내) 떨어진 뒤 데드크로스",st:"approx"},
+ {id:"S2-3",g:"sell",part:"Part 2 이평선",name:"마지막 파동",cond:"이동평균선이 그리는 마지막 5번째 파동 + 음봉 신호",rule:"20선 봉우리가 연속 높아지며 3번째 봉우리에서 20선 하락 전환 + 음봉 · 종가 5선 아래 (5선 5파동은 S1-7)",st:"approx"},
+ {id:"S2-4",g:"sell",part:"Part 2 이평선",name:"역할전환 패턴",cond:"이탈 → 재접근 → 재하락 3단계 (20·60·240)",rule:"20선(15봉)·60·240선(30봉) 이탈 → 3% 이상 떨어졌다가 → 고가가 그 선에 다시 닿고 음봉으로 아래 마감. 그 사이 종가가 선을 회복했으면 제외",st:"auto"},
+ {id:"S2-5",g:"sell",part:"Part 2 이평선",name:"ARAR크로스",cond:"AR 두 지점 뒤 크로스 (AR의 정확한 정의는 강의 음성 확인 필요)",rule:"가정: 5선이 20선에 두 번 붙었다(간격 0.6% 이내) 떨어진 뒤 데드크로스",st:"approx"},
  {id:"S2-7",g:"sell",part:"Part 2 이평선",name:"60선 쌍봉 완성",cond:"60선 봉우리 2개(M자) 뒤 20선이 전저점을 깨고 내려감",rule:"160봉 내 60선 확정 봉우리 2개 → 두 번째 봉우리 이후 20선이 직전 확정 저점(두 번째 봉우리 이전)을 하향 이탈하는 첫 봉",st:"auto"},
  {id:"S2-6",g:"sell",part:"Part 2 이평선",name:"블랙홀 데드형",cond:"3개 이상 수렴 후 60→20→5 역배열 발산",rule:"10봉 내 5·20·60선 간격 2.5% 이내 수렴 → 5<20<60 역배열 첫 봉",st:"auto"},
  {id:"S3-1",g:"sell",part:"Part 3 추세",name:"채널 이탈",cond:"채널 하단(기울어진 선)을 종가로 이탈",rule:"최근 두 상승 저점을 잇는 추세선을 종가가 하향 이탈",st:"auto"},
- {id:"S3-2",g:"sell",part:"Part 3 추세",name:"저점 이탈",cond:"직전 저점 수평선을 종가로 이탈",rule:"60봉 내 직전 확정 저점을 종가가 하향 이탈",st:"auto"},
+ {id:"S3-2",g:"sell",part:"Part 3 추세",name:"저점 이탈",cond:"직전 저점 수평선을 종가로 이탈",rule:"60봉 내 직전 확정 저점(자동)을 종가가 하향 이탈. 직접 고정한 전저점이 있으면 차트의 전저 선을 우선해서 본다",st:"auto"},
  {id:"S3-3",g:"sell",part:"Part 3 추세",name:"동시붕괴형",cond:"20·60일선 이격 축소 + 캔들 몸통 D.C",rule:"20·60 간격이 20봉 전의 절반 이하 + 음봉 몸통이 20선 또는 60선 관통",st:"auto"},
- {id:"S3-4",g:"sell",part:"Part 3 추세",name:"첫 하한가",cond:"상승 추세 중 처음 나온 하한가",rule:"미국은 하한가 제도 없음 → 60선 상승 중 120봉 만에 처음 나온 -10% 이상 급락으로 대체",st:"approx"},
+ {id:"S3-4",g:"sell",part:"Part 3 추세",name:"첫 하한가",cond:"상승 추세 중 처음 나온 하한가",rule:"한국 원형은 하한가. 미국은 하한가가 없어 60선 상승 중 120봉 만에 처음 나온 -10% 이상 급락으로 근사(원형과 같지 않음)",st:"approx"},
  {id:"S4-1",g:"sell",part:"Part 4 시초가",name:"시초가 공략형",cond:"전날 상한가 → 다음 날 시초가 약세 출발",rule:"상한가·장중 시초가 흐름이 필요",st:"na",why:"미국 시장 상한가 없음 · 장중 데이터 필요"},
  {id:"S4-2",g:"sell",part:"Part 4 시초가",name:"위꼬리 공략형",cond:"고점 마지노선 도달 후 위꼬리",rule:"고점권 · 위꼬리가 몸통 2배 이상 & 전체 길이 40%↑, 고가가 직전 고점 98% 이상",st:"approx"},
  {id:"S4-3",g:"sell",part:"Part 4 시초가",name:"몸통 데드형",cond:"시가·종가 모두 기준선 아래 (몸통 D.C)",rule:"전일 몸통이 20선 위 → 오늘 시가·종가 모두 20선 아래",st:"auto"},
  {id:"S4-4",g:"sell",part:"Part 4 시초가",name:"상한가 종목 때리기",cond:"다음 날 시초가 위치에 따른 3가지 대응",rule:"상한가 필요",st:"na",why:"미국 시장 상한가 없음"},
- {id:"S5-1",g:"sell",part:"Part 5 특수",name:"캥거루 패턴",cond:"20일선 쌍봉 위에 5일선 쌍봉",rule:"60봉 내 20선 봉우리 2개 3% 이내 + 5선 두 번째 봉우리(3% 이내)에서 하락 전환",st:"auto"},
+ {id:"S5-1",g:"sell",part:"Part 5 특수",name:"캥거루 패턴",cond:"20일선 쌍봉의 두 번째 봉 위에 5일선 쌍봉이 겹침",rule:"60봉 내 20선 봉우리 2개 3% 이내 + 20선 두 번째 봉우리 부근(15봉 전부터)에서 5선 쌍봉(3%) → 5선 하락 전환",st:"auto"},
  {id:"S5-2",g:"sell",part:"Part 5 특수",name:"다이버전스",cond:"주가는 고점 돌파, 보조지표는 쌍봉",rule:"가격 고점은 높아졌는데 RSI(14) 고점은 3p 이상 낮아짐 (봉우리 확정 시점)",st:"auto"},
  {id:"S5-3",g:"sell",part:"Part 5 특수",name:"가골드 패턴",cond:"20일선 저점 낮은 외바닥(가바닥) + 5일선 외봉구간",rule:"5·20 골든크로스인데 20선 최근 바닥이 직전 바닥보다 낮음 = 속임수 GC 경고",st:"auto"},
- {id:"S5-4",g:"sell",part:"Part 5 특수",name:"트위스트존",cond:"20·60 역배열 구간 반등이 고점 마지노에 도달",rule:"20<60 역배열 · 60선 하락 중 · 고가가 60선에 닿고 그 아래 마감",st:"auto"},
- {id:"S5-5",g:"sell",part:"Part 5 특수",name:"월봉 C&C 패턴",cond:"월봉 6개월선 D.C & D.C",rule:"월봉 종가가 6개월선 하향 이탈 + 6개월선 하락 전환 (월봉 화면)",st:"auto",tf:"M"},
+ {id:"S5-4",g:"sell",part:"Part 5 특수",name:"트위스트존",cond:"20·60 역배열 구간의 반등이 60일선(고점 마지노)에 도달",rule:"20<60 역배열 · 60선 하락 중 · 고가가 60선에 닿고 그 아래 마감. 반등과 상승 추세 재개를 구분하라는 경고",st:"auto"},
+ {id:"S5-5",g:"sell",part:"Part 5 특수",name:"월봉 C&C 패턴",cond:"월봉 6개월선 D.C & D.C",rule:"월봉 종가가 6개월선을 하향 이탈 → 회복 → 12개월 안에 두 번째 하향 이탈 (월 마감 후 확정). 음·양·음 모양만으로는 인정하지 않음",st:"auto",tf:"M"},
  {id:"S5-6",g:"sell",part:"Part 5 특수",name:"분봉 매도형",cond:"일봉 외봉 + 30분봉 하방신호",rule:"일봉 20선 봉우리가 최근 60봉에 1개뿐(외봉)이고 20선 하락 중 + 30분봉 20하방(20역N) 완성",st:"approx",tf:"I"},
- {id:"S5-7",g:"sell",part:"Part 5 특수",name:"역배열 더블탑",cond:"역배열에서 봉우리 두 개, 두 번 모두 이평선에 막힘",rule:"20<60 · 두 가격 봉우리 모두 20선 또는 60선 1% 이내에서 막힘",st:"auto"},
+ {id:"S5-7",g:"sell",part:"Part 5 특수",name:"역배열 더블탑",cond:"20·60 역배열에서 두 번의 반등이 모두 실패",rule:"두 반등 고점 모두 20<60 구간 · 두 번째 고점이 첫 고점을 넘지 못함(+3% 이내) · 적어도 한 번은 20선이나 60선에 막힘 → 종가 5선 아래",st:"auto"},
  {id:"S5-8",g:"sell",part:"Part 5 특수",name:"투터치 패턴",cond:"장중 흐름이 5일선을 두 번 깨고 내려감",rule:"같은 날 30분봉 종가가 전일 기준 일봉 5일선을 위→아래로 두 번째 이탈",st:"approx",tf:"I"},
- {id:"S5-9",g:"sell",part:"Part 5 특수",name:"더블 쌍봉 패턴",cond:"20일선 외봉 + 주가 쌍봉",rule:"40봉 내 20선 봉우리 1개(외봉) + 가격 쌍봉(3%) → 종가 5선 하향",st:"auto"},
- {id:"S5-10",g:"sell",part:"Part 5 특수",name:"240음음봉",cond:"당월 종가가 전달 시가 이탈 → 240일선까지 예고",rule:"월봉 2개 연속 음봉 + 당월 종가 < 전월 시가 (월봉 화면)",st:"auto",tf:"M"},
- {id:"S5-11",g:"sell",part:"Part 5 특수",name:"역피라미드 퍼펙트형",cond:"위에서부터 240 → 60 → 20 완전 역배열",rule:"20<60<240 역배열이 처음 완성된 봉 + 종가 20선 아래",st:"auto"},
- {id:"S5-12",g:"sell",part:"Part 5 특수",name:"트리플 쌍봉",cond:"60쌍봉 + 20쌍봉 + 5일 쌍봉이 한자리에",rule:"60선·20선·5선 모두 쌍봉(3%) → 5선 두 번째 봉우리 확정",st:"auto"},
+ {id:"S5-9",g:"sell",part:"Part 5 특수",name:"더블 쌍봉 패턴",cond:"20일선은 외봉이어도 쌍봉+쌍봉(A형) 또는 쌍봉+5하방(B형)이면 쌍봉과 같은 급의 신호",rule:"40봉 내 20선 봉우리 1개(외봉) + 5선 쌍봉(3%) → 5선이 두 봉우리 사이 골을 하향 이탈. 주가도 쌍봉(3%)이면 A형, 아니면 B형",st:"auto"},
+ {id:"S5-10",g:"sell",part:"Part 5 특수",name:"240음음봉",cond:"당월 종가가 전달 시가를 이탈 → 240일선 방향 하락 위험",rule:"월봉: 당월 음봉 종가 < 전달 시가. 전달이 음봉일 필요는 없음. 240일선은 위험 방향이지 보장된 목표가가 아님",st:"auto",tf:"M"},
+ {id:"S5-11",g:"sell",part:"Part 5 특수",name:"역피라미드 퍼펙트형",cond:"위에서부터 240 > 60 > 20 완전 역배열 + 주가 반등 실패",rule:"20<60<240 역배열 · 20선 하락 중 · 고가가 20선에 닿고 음봉으로 아래 마감한 첫 봉. 역배열이 됐다는 것만으로는 신호가 아님",st:"auto"},
+ {id:"S5-12",g:"sell",part:"Part 5 특수",name:"트리플 쌍봉",cond:"60쌍봉 위에 20쌍봉, 그 위에 5일 쌍봉이 시간상 겹침 (역N자 포함)",rule:"60선·20선·5선 쌍봉(각 3%) · 20선 두 번째 봉우리가 60선 두 번째 봉우리 부근, 5선 쌍봉이 20선 두 번째 봉우리 부근 → 5선 하락 전환",st:"auto"},
  /* 매수 33패턴 — 최적투자 33혁명 */
  {id:"B01",g:"buy",part:"33혁명",name:"히든 골드형",cond:"GC 이후 DC 없이 방향만 되돌린 자리",rule:"20·60 GC 이후 데드 없이 20선이 눌렸다가 상승 전환(20>60 유지)",st:"auto"},
- {id:"B02",g:"buy",part:"33혁명",name:"옥동자형",cond:"20·60일선 사이 5일선 W자",rule:"20>60 · 5선 바닥 2개가 모두 60~20선 사이 → 두 번째 바닥 확정",st:"auto"},
- {id:"B03",g:"buy",part:"33혁명",name:"단기 세력복귀형",cond:"급등세 후 20일선 위 몸통 골드",rule:"20봉 내 +10% 급등일 존재 + 양봉 몸통이 20선 상향 관통",st:"auto"},
- {id:"B04",g:"buy",part:"33혁명",name:"T&E 공략형",cond:"20·60 정배열 상승기조, 눌림 후 재상승",rule:"20>60 둘 다 상승 · 5봉 내 저가가 20선 1% 이내 → 종가 5선 회복",st:"auto"},
- {id:"B05",g:"buy",part:"33혁명",name:"V자형 급반등",cond:"20·60 정배열 + 5일선 외바닥 + 5일선 골든",rule:"20>60 · 15봉 내 고점 대비 -10% 급락 → 종가가 5선 상향 돌파 & 5선 상승 전환",st:"auto"},
- {id:"B06",g:"buy",part:"33혁명",name:"진골드 눌림목",cond:"첫 GC보다 저점이 같거나 높은 2차 GC + 5일선 몸통 GC",rule:"20·60 GC 직전 20선 바닥 ≥ 앞 GC 바닥 → 이후 양봉 몸통 5선 관통",st:"auto"},
- {id:"B07",g:"buy",part:"33혁명",name:"분봉 상방주",cond:"일봉 눌림목 + 30분봉 30-20 상방",rule:"일봉 20>60 · 20선 상승 · 최근 5일 저가가 20선 2% 이내(눌림목) + 30분봉 20상방(20N) 완성",st:"approx",tf:"I"},
- {id:"B08",g:"buy",part:"33혁명",name:"급등주 4대 중장기",cond:"60N · 20N · 60W · 20W",rule:"60선 또는 20선 상승 전환 시 바닥이 직전 바닥보다 높으면 N자, 3% 이내면 W자",st:"auto"},
- {id:"B09",g:"buy",part:"33혁명",name:"빅 골드 매집형",cond:"60·240 빅골드 + 몸통 GC 또는 20선 상승",rule:"60선이 240선을 상향 교차",st:"auto"},
- {id:"B10",g:"buy",part:"33혁명",name:"쌍매물 돌파형",cond:"두 이평선을 동시에 돌파하는 양봉",rule:"20·60 간격 4% 이내 · 양봉 시가 < 두 선, 종가 > 두 선",st:"auto"},
- {id:"B11",g:"buy",part:"33혁명",name:"이중 매집형(더블N)",cond:"20일선 N자 + 5일선 N자",rule:"5선·20선 모두 바닥이 높아진 상태에서 5선 상승 전환, 종가 60선 위",st:"auto"},
- {id:"B12",g:"buy",part:"33혁명",name:"반작용 패턴",cond:"고점 돌파 후 첫 눌림목",rule:"15봉 내 직전 고점 종가 돌파 → 그 가격 2% 이내로 처음 눌렸다 양봉",st:"auto"},
- {id:"B13",g:"buy",part:"33혁명",name:"롱텀 세력복귀형",cond:"강한 시세 후 큰 폭 하락 · 240 아래 5일선 쌍바닥",rule:"종가 < 240선, 1년 고점 대비 -45% 이하 · 5선 쌍바닥(4%) → 5선 상승 전환",st:"auto"},
- {id:"B14",g:"buy",part:"33혁명",name:"뭉칫돈 유입",cond:"60·240 정배열 전환 후 1~2달 혼조 → 상승",rule:"20~80봉 전 60·240 GC · 그 뒤 박스 폭 20% 이내 → 박스 고가 종가 돌파",st:"auto"},
- {id:"B15",g:"buy",part:"33혁명",name:"단기급등 N자형",cond:"20·60 역배열에서 60일선 위 5일선 N자",rule:"20<60 · 종가·5선 60선 위 · 5선 바닥 높아지며 상승 전환",st:"auto"},
+ {id:"B02",g:"buy",part:"33혁명",name:"옥동자형",cond:"20·60일선 사이 5일선 W자",rule:"20>60 · 60선 상승 중 · 5선 바닥 2개가 모두 60~20선 사이 → 두 번째 바닥 확정(3봉 뒤)·종가 5선 위",st:"auto"},
+ {id:"B03",g:"buy",part:"33혁명",name:"단기 세력복귀형",cond:"급등 → 조정 → 재출발. 5일형은 5일선, 20일형은 20일선 위 몸통 골드",rule:"20봉 안 +10% 급등일(상한가 대용) 뒤 · 20일형: 5선이 20선 밑으로 눌린 다음 양봉 몸통이 20선 회복 / 5일형: 5선이 20선 위에서 2봉 이상 눌린 다음 양봉 몸통이 5선 회복",st:"approx"},
+ {id:"B04",g:"buy",part:"33혁명",name:"T&E 공략형",cond:"20·60 정배열 상승기조 · 5일선이 20일선 아래로 눌려 60일선 부근에서 되돌아 오름",rule:"20>60 · 60선 상승 · 5선이 20선을 하향 이탈한 뒤 저가가 60선 3% 이내까지 접근(종가 60선 -2% 이탈 없음) → 양봉 몸통이 5선 회복. 중간에 반등이 한 번 실패했으면(역N자) 제외",st:"auto"},
+ {id:"B05",g:"buy",part:"33혁명",name:"V자형 급반등",cond:"20·60 정배열 유지 + 5일선이 앞 저점과 60일선을 깨고 급락한 외바닥 + 5일선 골든",rule:"20>60 · 12봉 안에 5선이 60선 아래로 내려가며 앞 5선 저점을 깸 · 15봉 고점 대비 -10% 이상 · 5선 바닥은 하나뿐 → 양봉 몸통이 5선 회복",st:"auto"},
+ {id:"B06",g:"buy",part:"33혁명",name:"진골드 눌림목",cond:"첫 GC보다 바닥도 교차 높이도 같거나 높은 2차 GC(진골드) → 첫 상승 뒤 눌림 → 5일선 몸통 GC",rule:"두 번째 20·60 GC의 20선 바닥·교차 높이 ≥ 앞 GC · GC 뒤 +3% 이상 오른 다음 5선이 꺾여 눌림 → 양봉 몸통이 5선 회복(GC 뒤 40봉 이내)",st:"auto"},
+ {id:"B07",g:"buy",part:"33혁명",name:"분봉 상방주",cond:"일봉으로는 강한 1파 뒤 단순 눌림목 + 30분봉으로는 30-20 상방(첫존)",rule:"일봉: 15봉 안에 장대양봉이 낀 연속 양봉으로 10봉 고가 돌파 → 그 고점에서 눌림, 종가 60선 위 · 20선 상승 + 30분봉: 20선이 60선 위에서 눌렸다 다시 상승 전환",st:"approx",tf:"I"},
+ {id:"B08",g:"buy",part:"33혁명",name:"급등주 4대 중장기",cond:"60일선 N·W × 20일선 N·W 네 조합 (A 60N+20N · B 60W+20N · C 60N+20W · D 60W+20W)",rule:"60선이 바닥→봉우리→두 번째 눌림에 있을 때, 그 안에서 20선이 두 번째 바닥을 만들고 상승 전환. 두 번째 바닥이 앞 바닥 ±3%면 W, 더 높으면 N, 더 낮으면 제외",st:"auto"},
+ {id:"B09",g:"buy",part:"33혁명",name:"빅 골드 매집형",cond:"60·240 빅골드 → 20일선 조정 → 몸통 GC 또는 20일선 상승전환",rule:"60선이 240선을 상향 교차한 뒤 60봉 안 · 20선이 눌린 다음 처음으로 양봉 몸통이 20선을 넘거나 20선이 상승 전환. 빅골드 교차 자체는 매수 신호가 아니라 준비 단계",st:"auto"},
+ {id:"B10",g:"buy",part:"33혁명",name:"쌍매물 돌파형",cond:"두 이평선을 동시에 돌파하는 양봉",rule:"20·60 간격 4% 이내(앱 가정) · 양봉 시가 < 두 선, 종가 > 두 선. 20·60 정배열이면 신뢰도가 더 높다고 봄(필수 아님)",st:"auto"},
+ {id:"B11",g:"buy",part:"33혁명",name:"이중 매집형(더블N)",cond:"20일선 N자 + 5일선 N자",rule:"20선: 60선 위에서 바닥이 높아진 N자·상승 중 + 5선: 20선 위에서 바닥이 높아지며 상승 전환 · 종가 20선 위",st:"auto"},
+ {id:"B12",g:"buy",part:"33혁명",name:"반작용 패턴",cond:"고점 돌파 후 첫 눌림목 / 20일선 돌파 후 첫 눌림목",rule:"고점형: 15봉 안에 앞고점을 종가 돌파 → 그 가격 2% 이내 첫 눌림에서 양봉 / 20일선형: 20>60 · 20선을 종가로 돌파해 3% 이상 오른 뒤 20선 2% 이내 첫 눌림에서 양봉",st:"auto"},
+ {id:"B13",g:"buy",part:"33혁명",name:"롱텀 세력복귀형",cond:"강한 시세·큰 이격 → 큰 폭 하락 → 240일선 부근(위·아래 모두)에서 5일선 쌍바닥",rule:"2년 안 고점이 240선보다 40% 이상 높았고 거기서 -35% 이상 하락 · 종가가 240선 ±20% 안 · 5선 바닥 2개가 5% 이내 → 두 번째 바닥 확정, 종가 5선 위",st:"auto"},
+ {id:"B14",g:"buy",part:"33혁명",name:"뭉칫돈 유입",cond:"60·240 정배열 전환 → 고점 대비 약 3개월 조정(끝의 1~2달은 혼조) → 재상승",rule:"60·240 GC 뒤 만든 고점에서 40~90봉 조정(-7% 이상) · 마지막 20봉 폭 18% 이내 혼조 → 그 범위의 고가를 양봉 종가로 돌파",st:"auto"},
+ {id:"B15",g:"buy",part:"33혁명",name:"단기급등 N자형",cond:"20·60 역배열에서 출발 · 60일선 위에서 5일선 N자 · 눌림 때 정배열로 전환",rule:"20<60일 때 5선이 60선 상향 돌파 → 5선이 60선을 지키며 눌림 바닥 확정 → 종가가 직전 단기 고점 회복 · 20선과 60선 위",st:"auto"},
  {id:"B16",g:"buy",part:"33혁명",name:"상한가 따라잡기Ⅰ",cond:"바닥 탈출형 상한가",rule:"상한가 필요",st:"na",why:"미국 시장 상한가 없음"},
  {id:"B17",g:"buy",part:"33혁명",name:"상한가 따라잡기Ⅱ",cond:"에너지 분출형 상한가",rule:"상한가 필요",st:"na",why:"미국 시장 상한가 없음"},
- {id:"B18",g:"buy",part:"33혁명",name:"레벨-업(고점 SD)",cond:"앞고점 부근 기간조정 → 몸통 골드로 신고가",rule:"120봉 고점 5% 이내에서 15봉 중 10봉 이상 머문 뒤 그 고점을 종가로 돌파",st:"auto"},
- {id:"B19",g:"buy",part:"33혁명",name:"블랙홀 GC",cond:"3개 이상 이평선 한 점 수렴 후 정배열",rule:"10봉 내 5·20·60 간격 2.5% 이내 → 5>20>60 정배열 첫 봉",st:"auto"},
- {id:"B20",g:"buy",part:"33혁명",name:"더블 쌍바닥형",cond:"바닥 4개 중 3 < 4 (성공형)",rule:"확정 저점 4개: 1·2번 5% 이내 쌍바닥, 4번 ≥ 3번 → 4번 확정 시",st:"auto"},
- {id:"B21",g:"buy",part:"33혁명",name:"쌍봉 속임수 매집형",cond:"쌍봉으로 흔든 뒤 20일선 안에서 5일선 상승",rule:"60봉 내 쌍봉(3%) → 저가 20선 1% 이내 지지 → 5선 상승 전환, 종가 20선 위",st:"approx"},
- {id:"B22",g:"buy",part:"33혁명",name:"분봉 왕옥동자",cond:"30분봉 20선 쌍바닥",rule:"30분봉 20선의 확정 바닥 2개가 2% 이내이고 두 번째가 같거나 높음 + 종가 20선 위",st:"approx",tf:"I"},
- {id:"B23",g:"buy",part:"33혁명",name:"롱-텀 매집형",cond:"60·240 몸통 골든크로스",rule:"양봉 몸통이 240선 상향 관통 · 60선 상승 · 60·240 간격 5% 이내",st:"auto"},
- {id:"B24",g:"buy",part:"33혁명",name:"블랙홀 SD",cond:"블랙홀 GC → 5일선 횡보(SD) → 재상승",rule:"25봉 내 블랙홀 GC · 5선 4봉 이상 횡보(봉당 0.4% 이내) → 상승 전환",st:"auto"},
- {id:"B25",g:"buy",part:"33혁명",name:"1년 매집형",cond:"60일선 쌍바닥 + 240일선 골든크로스",rule:"250봉 내 60선 쌍바닥(8%) · 종가가 240선 상향 돌파",st:"auto"},
- {id:"B26",g:"buy",part:"33혁명",name:"새끼 갈매기형",cond:"5일선 저점 상향화 · 쌍봉처럼 꺾이다 재상승",rule:"40봉 내 5선 바닥 3개 연속 상승 · 5>20 · 5선 상승 전환",st:"auto"},
- {id:"B27",g:"buy",part:"33혁명",name:"5TT 선공략형",cond:"20일선 외봉 영역에서 5TT존 골든크로스",rule:"20>60, 60선 상승 · 5선이 20선에 닿았다가 다시 골든크로스",st:"approx"},
- {id:"B28",g:"buy",part:"33혁명",name:"-7% 공략형",cond:"상한가 이후 -7% 이내 조정 후 반등",rule:"미국 대체: 15봉 내 +15% 급등일 → 그 고가 대비 -7% 이내 조정 → 양봉·5선 위",st:"approx"},
- {id:"B29",g:"buy",part:"33혁명",name:"누적매물 돌파형",cond:"최근 3개월 고점대 돌파",rule:"종가가 63봉 고가 돌파 · 5>60 · 직전 63봉 폭 35% 이내(매집)",st:"auto"},
- {id:"B30",g:"buy",part:"33혁명",name:"6020 패턴",cond:"20·60 역배열에서 20일선 신호 → 60선까지 상승",rule:"20<60 · 20선 상승 전환 · 종가 20선 위 → 목표 60선",st:"auto"},
- {id:"B31",g:"buy",part:"33혁명",name:"마지막 속임수포착형",cond:"5일선이 240과 데드 후 1주일 내 V자 골든",rule:"240선 상승 중 · 5선이 240선 데드 → 5봉 내 5선이 240선 재돌파",st:"auto"},
- {id:"B32",g:"buy",part:"33혁명",name:"퍼펙트형",cond:"3선 횡보 후 5>20>60>240 완전 정배열",rule:"40봉 내 20·60선 횡보(20봉 변화 3% 이내) → 4선 정배열 첫 봉",st:"auto"},
- {id:"B33",g:"buy",part:"33혁명",name:"도미노 패턴",cond:"60→20→5 차례로 쌍바닥 후 5일선 골든",rule:"60선(150봉)·20선(80봉)·5선(30봉) 모두 쌍바닥 → 5·20 골든크로스",st:"auto"},
+ {id:"B18",g:"buy",part:"33혁명",name:"레벨-업(고점 SD)",cond:"앞고점 부근 기간조정 → 몸통 골드로 신고가",rule:"120봉 앞고점 5% 이내에서 15봉 중 10봉 이상 머문 뒤 그 고점을 양봉 종가로 돌파 (윗꼬리만 넘으면 시도로 보고 제외)",st:"auto"},
+ {id:"B19",g:"buy",part:"33혁명",name:"블랙홀 GC",cond:"3개 이상 이평선 한 점 수렴 후 정배열",rule:"10봉 내 5·20·60 간격 2.5% 이내(앱 가정) → 5>20>60 정배열 첫 봉이 양봉. 수렴만으로는 신호가 아님",st:"auto"},
+ {id:"B20",g:"buy",part:"33혁명",name:"더블 쌍바닥형",cond:"5일선 바닥 4개(쌍바닥 두 번) 중 4번이 3번보다 높으면 성공 (3<4)",rule:"5선의 확정 바닥 4개: 1·2번과 3·4번이 각각 6% 이내 쌍바닥 · 4번 > 3번 → 4번 확정 + 종가 5선 위. 3>4는 실패, 3=4는 보류",st:"auto"},
+ {id:"B21",g:"buy",part:"33혁명",name:"쌍봉 속임수 매집형",cond:"5일선 쌍봉으로 흔든 뒤(사이 저점은 20일선 밖) 20일선 안으로 들어와 멈추고 5일선 재상승",rule:"20·60 정배열·둘 다 상승 · 5선 봉우리 2개 4% 이내, 사이 저점은 20선 위 유지 → 5선이 20선까지 내려와(+1.5%~-3%) 멈춤 → 5선 상승 전환 + 양봉 종가 20선 위",st:"auto"},
+ {id:"B22",g:"buy",part:"33혁명",name:"분봉 왕옥동자",cond:"30분봉 20선 쌍바닥이 30-60선과 30-240선 사이 (두 번째 저점은 낮아도 무방)",rule:"일봉 20>60 · 30분봉 20선 확정 바닥 2개가 모두 240선 위·60선 아래 · 두 바닥 차이 3% 이내(높낮이 불문) + 종가 20선 위",st:"approx",tf:"I"},
+ {id:"B23",g:"buy",part:"33혁명",name:"롱-텀 매집형",cond:"지수가 상승궤도일 때 · 240일선 위의 60일선을 몸통으로 골든크로스",rule:"60>240 · 240선 상승 · 60선이 꺾이지 않음 → 60선 아래로 눌렸던 주가의 양봉 몸통이 60선 회복. 지수(SPY·QQQ) 방향은 차트 흐름 표의 「시장」 줄에서 함께 확인",st:"auto"},
+ {id:"B24",g:"buy",part:"33혁명",name:"블랙홀 SD",cond:"블랙홀 GC → 5일선 횡보(SD) → 재상승",rule:"25봉 내 블랙홀 GC · 그 교차점을 깨지 않음 · 5선 4봉 이상 횡보(봉당 0.4% 이내) → 종가가 횡보 범위를 넘고 5선 상승 전환",st:"auto"},
+ {id:"B25",g:"buy",part:"33혁명",name:"1년 매집형",cond:"240일선 아래 오랜 매집(60일선 쌍바닥 또는 20일선 더블 쌍바닥) → 몸통이 240일선 통과",rule:"최근 120봉 중 90봉 이상 종가가 240선 아래 · 60선 쌍바닥(8%) 또는 20선 바닥 4개(폭 15%) → 양봉 몸통이 240선 상향 통과",st:"auto"},
+ {id:"B26",g:"buy",part:"33혁명",name:"새끼 갈매기형",cond:"5일선이 쌍봉처럼 꺾이다가 더 높은 두 번째 저점에서 재상승 (5일 저점상향화)",rule:"20선 상승·5선이 20선 위 · 5선 봉우리 2개(8% 이내) · 오른쪽 바닥이 왼쪽 바닥보다 높은 상태에서 5선 상승 전환, 종가 5선 위",st:"auto"},
+ {id:"B27",g:"buy",part:"33혁명",name:"5TT 선공략형",cond:"20일선 외봉 뒤 내려오는 구간 · 그 아래에서 5일선이 두 번 꺾임(5TT) → 5일선 골든크로스",rule:"60선 상승 중 · 20선이 봉우리 하나를 만들고 하락 중 · 5선은 20선 아래에서 두 번째 바닥 → 양봉 몸통이 5선 회복(20선은 아직 위). 60선이 꺾였으면 제외",st:"auto"},
+ {id:"B28",g:"buy",part:"33혁명",name:"-7% 공략형",cond:"상승기조의 첫 상한가 뒤 얕은 조정 후 반등 (원문 -7%, 강의에서 상한폭 30% 기준 -15%로 정정)",rule:"미국 대체(근사): 20>60 · 15봉 내 +15% 급등일 → 급등일 종가 대비 조정 -15% 이내이면서 상승분의 1/2 이내 되돌림 → 양봉이 5선 회복",st:"approx"},
+ {id:"B29",g:"buy",part:"33혁명",name:"누적매물 돌파형",cond:"최근 3개월 고점대에 여러 번 막힘 + 아래에서 저점 유지(매집) → 몸통 돌파",rule:"63봉 고가 3% 이내에 2번 이상(5봉 간격) 막힘 · 뒤쪽 저점이 앞쪽 저점보다 낮아지지 않음 · 60선 상승 · 63봉 폭 35% 이내 → 양봉 종가가 63봉 고가 돌파",st:"auto"},
+ {id:"B30",g:"buy",part:"33혁명",name:"6020 패턴",cond:"20·60 역배열에서 60일선에 한 번 막히고 20일선에서 지지 → 60일선까지 상승",rule:"20<60 · 40봉 안에 60선 저항(종가는 아래) → 되내려와 20선 지지(종가 -3% 이탈 없음) → 양봉이 5선 회복 → 1차 목표 60선. 정배열이면 제외",st:"auto"},
+ {id:"B31",g:"buy",part:"33혁명",name:"마지막 속임수포착형",cond:"60>20>5 역배열로 밀린 뒤 5일선이 240일선과 데드 → 1주일 내 V자 골든",rule:"240선 상승 중 · 60선>20선>5선 상태에서 5선이 240선 데드 → 5봉 내 5선이 240선 재돌파",st:"auto"},
+ {id:"B32",g:"buy",part:"33혁명",name:"퍼펙트형",cond:"3선 횡보 후 5>20>60>240 완전 정배열",rule:"40봉 내 5선(5%)·20·60선(3%) 20봉 횡보 → 5>20>60>240 첫 봉 · 5선 상승. 240선은 횡보하지 않아도 됨",st:"auto"},
+ {id:"B33",g:"buy",part:"33혁명",name:"도미노 패턴",cond:"60일선의 두 번째 바닥 안에 20일선 쌍바닥, 그 두 번째 바닥 안에 5일선 쌍바닥이 포개짐 → 5일선 골든",rule:"60선: 바닥→봉우리→두 번째 눌림(첫 바닥 -5% 이내 유지) · 그 눌림 안에서 20선 바닥 2개(6%) · 20선 두 번째 바닥 ±15봉 안에서 5선 바닥 2개(6%) → 5·20 골든크로스. 두 번째 바닥이 저점 마지노선",st:"auto"},
  /* 미국주식 텐베거 특강 */
- {id:"T1",g:"ten",part:"텐베거",name:"60상방 · 어나더 레벨 · 파워60",cond:"240 위에서 60일선 N자 (뭉칫돈 유입)",rule:"종가·60선 240선 위 · 60선 바닥 높아지며 상승 전환",st:"auto"},
- {id:"T2",g:"ten",part:"텐베거",name:"퍼펙트 (20 상방 추가)",cond:"20일선 상방이 추가된 퍼펙트 패턴",rule:"B32 퍼펙트형 + 20선 상승",st:"auto"},
- {id:"T5",g:"ten",part:"텐베거",name:"중방 패턴",cond:"기준선(240)을 위아래로 한 번씩 교차",rule:"20봉 내 240선 하향 이탈 → 다시 종가 240선 위",st:"auto"},
+ {id:"T1",g:"ten",part:"텐베거",name:"60상방 · 어나더 레벨",cond:"240일선 위에서 60일선 자체가 올랐다가 눌리고 다시 고개를 듦(60선 N자)",rule:"종가·60선 240선 위 · 60선이 봉우리 뒤 눌림(0.5% 이상)을 240선 위에서 마치고 상승 전환. 눌림 바닥은 그 전 바닥보다 높음. 주가만 240선을 넘은 것은 해당 없음",st:"auto"},
+ {id:"T2",g:"ten",part:"텐베거",name:"퍼펙트 (20일선 조건 추가)",cond:"240일선 위 60일선 상승 구조 + 60일선 위에서 20일선도 N자",rule:"60>240 · 60선 상승 중 + 20선이 봉우리 뒤 눌림(1% 이상)을 60선 위에서 마치고 상승 전환 · 종가 20선 위. 위치만 위에 있는 것은 해당 없음(눌림 이력 필요)",st:"auto"},
+ {id:"T3",g:"ten",part:"텐베거",name:"파워60",cond:"20일선 파동이 끝나기 전에 5일선이 먼저 N자로 움직여 60일선 상승에 힘을 보탬",rule:"60>240 · 60선 상승 · 20선은 15봉 이상 쉬지 않고 상승 중 · 5선이 20선 위에서 눌렸다가 상승 전환 + 양봉 (장대양봉이면 따로 표시)",st:"auto"},
+ {id:"T4",g:"ten",part:"텐베거",name:"4대 급등주 (60선 두 바닥)",cond:"240일선 아래에서 60일선이 두 번 골을 만듦 (대세선 회복 전 후보)",rule:"60<240 · 60선 확정 바닥 → 반등 봉우리(0.5% 이상) → 두 번째 바닥이 첫 바닥 -3% 이내에서 상승 전환 · 종가 60선 위. 사이 봉우리를 넘기 전까지는 후보",st:"auto"},
+ {id:"T5",g:"ten",part:"텐베거",name:"60 중방 (B타입)",cond:"240일선 아래에서 60일선이 한 번 크게 돌아설 때 그 안의 20일선은 두 번 골을 만듦",rule:"60<240 · 60선이 상승 전환(160봉 안에 다른 60선 바닥 없음) + 최근 80봉에 20선 확정 바닥 2개 · 종가 60선 위",st:"auto"},
  {id:"T6",g:"ten",part:"텐베거",name:"인서트 패턴",cond:"20선이 60선을 딛고 N자 상방 · 20·60선 사이로 120선 또는 240선이 지나감",rule:"20>60 · 120선 또는 240선이 20선과 60선 사이 · 20선 바닥이 직전 바닥보다 높아진 뒤(N자) 20선 상승 전환",st:"auto"},
- {id:"T7",g:"ten",part:"텐베거",name:"갈매기 패턴",cond:"1-2-3-4-5 오파동(∧∨∧)",rule:"20선 바닥이 높아진 2번째 상승파에서 직전 봉우리 종가 돌파",st:"approx"},
- {id:"TS1",g:"tensell",part:"텐베거 매도",name:"20TT (가벼운 매도)",cond:"20일선을 두 번 건드림 — 캔들신호 1/3",rule:"20>60 · 15봉 내 저가가 20선 1% 이내 두 번째 터치",st:"auto"},
- {id:"TS2",g:"tensell",part:"텐베거 매도",name:"20하방 (무거운 매도)",cond:"20일선 아래로 꺾임 — 이평선신호 1/2",rule:"20선 하락 전환 + 종가 20선 아래",st:"auto"},
+ {id:"T7",g:"ten",part:"텐베거",name:"갈매기 패턴",cond:"기준선 위에서 짧은 선이 골을 두 번 만들고 다시 올라감 (20/60 또는 60/240)",rule:"짧은 선이 기준선 위에 머문 채 첫 골 → 반등 → 두 번째 골에서 상승 전환. 20선은 60선 기준, 60선은 240선 기준 (5선/20선 크기는 B26 새끼 갈매기)",st:"auto"},
+ {id:"T9",g:"ten",part:"텐베거 월봉",name:"월봉 옥동자",cond:"72개월선과 24개월선 사이에서 6개월선 쌍바닥",rule:"6개월선 확정 바닥 2개가 모두 24·72개월선 사이 → 두 번째 바닥 확정(2개월 뒤)",st:"auto",tf:"M"},
+ {id:"T10",g:"ten",part:"텐베거 월봉",name:"월봉 갈매기",cond:"기준선(24개월선) 위에서 6개월선이 두 골",rule:"6개월선이 24개월선 위에 머문 채 바닥 2개(두 번째가 -5% 이내) → 두 번째 바닥 확정(2개월 뒤)",st:"auto",tf:"M"},
+ {id:"T11",g:"ten",part:"텐베거 월봉",name:"월봉 N자",cond:"위에서 눌렸다가 재차 상승",rule:"24개월선 상승 · 6개월선이 그 위에서 2% 이상 눌린 뒤 상승 전환",st:"auto",tf:"M"},
+ {id:"TS1",g:"tensell",part:"텐베거 매도",name:"20TT (20일선 쌍봉)",cond:"20일선이 두 번째 봉우리에서 꺾임 (높이 비슷)",rule:"80봉 안 20선 봉우리 2개(사이 골 1% 이상) · 두 번째 높이가 첫 봉우리의 -0.5%~+3% → 20선 하락 전환. 봉이 20선에 두 번 닿은 것만으로는 인정하지 않음",st:"auto"},
+ {id:"TS2",g:"tensell",part:"텐베거 매도",name:"20하방 (하방 쌍봉)",cond:"20일선의 두 번째 봉우리가 첫 번째보다 낮아지며 꺾임 · 20TT보다 무거운 신호",rule:"80봉 안 20선 봉우리 2개(사이 골 1% 이상) · 두 번째가 첫 봉우리보다 0.5% 넘게 낮음 → 20선 하락 전환 + 종가 20선 아래",st:"auto"},
  {id:"E2",g:"sell",part:"3단 매도 엔진",name:"바디 (2단)",cond:"상승하는 기준선 끝자락에 캔들 몸통이 매달림 — 처마 끝 고드름",rule:"기준선(일·주봉 20선 / 월봉 6개월선) 상승 중 · 전봉 종가는 기준선 위 · 이번 봉 몸통이 기준선에 걸침(몸통 아래끝 ≤ 기준선 ≤ 몸통 위끝) → 최소 50% 매도",st:"auto",tf:"all"},
  {id:"E3",g:"sell",part:"3단 매도 엔진",name:"신호등 (3단)",cond:"기준선 자체가 상승에서 하락으로 꺾임 (파란불)",rule:"기준선(일·주봉 20선 3봉 기울기 / 월봉 6개월선 1봉 기울기)이 +에서 0 이하로 전환 → 나머지 전량",st:"auto",tf:"all"},
  {id:"T8",g:"buy",part:"사용자 확정 (대칭)",name:"단기 인서트 패턴",cond:"인서트를 한 단계 작은 구조에 적용 — 5선이 20선을 딛고 N자 상방 · 5·20선 사이로 60선(또는 120·240선)이 지나감",rule:"5>20 · 60/120/240선 중 하나가 5선과 20선 사이 · 5선 바닥이 직전 확정 바닥보다 높은 상태에서 5선 상승 전환(N자)",st:"auto"},
  {id:"RV2",g:"sell",part:"사용자 확정 (대칭)",name:"단기 역 인서트 패턴",cond:"역 인서트를 한 단계 작은 구조에 적용 — 5선이 20선에 막혀 역N자 하방 · 5·20선 사이로 60선(또는 120·240선)이 지나감",rule:"5<20 · 60/120/240선 중 하나가 5선과 20선 사이 · 5선 봉우리가 직전 확정 봉우리보다 낮은 상태에서 5선 하락 전환(역N자)",st:"auto"},
  {id:"RV1",g:"sell",part:"사용자 확정 (대칭)",name:"역 인서트 패턴",cond:"인서트의 정반대 — 20선이 60선에 막혀 역N자 하방 · 20·60선 사이로 120선 또는 240선이 지나감",rule:"20<60 · 120선 또는 240선이 20선과 60선 사이 · 20선 봉우리가 직전 봉우리보다 낮아진 뒤(역N자) 20선 하락 전환",st:"auto"},
- {id:"TS3",g:"tensell",part:"텐베거 매도",name:"V자형 중방 (매도)",cond:"고점권에서 V자로 뚫고 되돌아온 뒤 재하락",rule:"고점권 · 10봉 내 20선 이탈 후 회복 → 다시 종가 20선 아래",st:"approx"}
+ {id:"TS3",g:"tensell",part:"텐베거 매도",name:"V자형 중방 (매도)",cond:"많이 오른 뒤 급락 → V자 급반등이 전고점을 회복하지 못하고 꺾임",rule:"고점권 · 고점에서 8봉 안에 -12% 이상 급락 → 8봉 안에 낙폭의 절반 이상 되돌림(전고점 미회복) → 첫 음봉. 완만한 눌림 뒤 재상승(N자)과 구별",st:"approx"}
 ];
 var BYID={};CAT.forEach(function(x){BYID[x.id]=x;});
 
 /* ---------- 감지기 ---------- */
 var D={};
+/* (v1.2.0) 33혁명 매뉴얼 대조판 공통 도우미. 모든 %·봉수 한계는 교재 숫자가 아니라 앱이 정한 가정이다 */
+function lo5(X,i,back){return confirmed(X.pv[5].lo,i,3,back);}
+function hi5(X,i,back){return confirmed(X.pv[5].hi,i,3,back);}
+function argMax(a,s,e){var k=Math.max(0,s);for(var j=k;j<=e;j++)if(a[j]>a[k])k=j;return k;}
+/* 골든크로스 등급: 이번 GC 직전 20선 바닥을 앞 GC의 바닥과 비교 (가 < 진). 히든은 GC 뒤 데드 없이 다시 돌아선 자리 */
+function gcGrade(X,i,back){var a=X.m[20],b=X.m[60],g=[];for(var k=i;k>Math.max(20,i-(back||400))&&g.length<2;k--)if(gc(a,b,k))g.push(k);
+  if(!g.length)return null;if(g.length<2)return {g:g[0],grade:"첫"};
+  var m1=minOf(a,g[0]-20,g[0]),m0=minOf(a,g[1]-20,g[1]);return {g:g[0],p:g[1],m1:m1,m0:m0,grade:m1>=m0*0.995?"진":"가"};}
 D["S1-1"]=function(X,i){return i>2&&hiCtx(X,i)&&bear(X,i-2)&&longC(X,i-2)&&bull(X,i-1)&&bear(X,i)&&longC(X,i)&&
   X.body[i-1]<=0.7*Math.min(X.body[i-2],X.body[i])&&bTop(X,i-1)<=Math.min(X.o[i-2],X.o[i])&&bBot(X,i-1)>=Math.max(X.c[i-2],X.c[i]);};
 D["S1-2"]=function(X,i){var a=X.ab[i-3];return i>3&&a&&hiCtx(X,i)&&bear(X,i)&&bear(X,i-1)&&bear(X,i-2)&&X.c[i]<X.c[i-1]&&X.c[i-1]<X.c[i-2]&&
@@ -933,18 +961,20 @@ function waveCount(X,p,i,anchorP){/* 기준선 마지막 바닥 이후 p선 봉�
   var hp=X.pv[p],peaks=confirmed(hp.hi,i,hp.w).filter(function(k){return k>start;});
   var a=X.m[p],cnt=0,prev=-Infinity;peaks.forEach(function(k){if(a[k]>prev){cnt++;prev=a[k];}else{cnt=1;prev=a[k];}});
   return {cnt:cnt,prev:prev};}
-D["S1-7"]=function(X,i){var m=X.m[5];if(!down(m,i)||!bear(X,i)||!X.m[20][i]||X.c[i]<X.m[20][i])return false;
+D["S1-7"]=function(X,i){var m=X.m[5];if(!down(m,i)||!bear(X,i)||!X.m[20][i]||(X.c[i]<X.m[20][i]&&!(X.m[20][i]<X.m[60][i])))return false;
   var w=waveCount(X,5,i,20);return w.cnt>=2&&m[i-1]>w.prev?"5선 "+(w.cnt+1)+"번째 상승 봉우리":false;};
-D["S2-1"]=function(X,i){var m=X.m[20];if(!m[i]||!(X.c[i-1]>=m[i-1]&&X.c[i]<m[i]))return false;
-  var P=confirmed(X.ph,i,5,60);if(P.length<2)return false;var a=P[P.length-2],b=P[P.length-1];
-  return b-a>=5&&within(X.h[b],X.h[a],0.03)&&minOf(X.l,a,b)<Math.min(X.h[a],X.h[b])*0.96?("봉우리 "+fmt(X.h[a])+" · "+fmt(X.h[b])):false;};
+D["S2-1"]=function(X,i){var m=X.m[20],a=X.m[5];if(!m[i]||!(X.c[i-1]>=m[i-1]&&X.c[i]<m[i]))return false;
+  var P=hi5(X,i,60);if(P.length<2)return false;var h1=P[P.length-2],h2=P[P.length-1],r=a[h2]/a[h1]-1;
+  if(h2-h1<5||r>0.03||r< -0.08||minOf(a,h1,h2)>Math.min(a[h1],a[h2])*0.97)return false;
+  return (X.o[i]<m[i]?"몸통 데드":"단순 데드")+" · 5선 봉우리 "+fmt(a[h1])+" · "+fmt(a[h2]);};
 D["S2-2"]=function(X,i){var m=X.m[20];if(!m[i-8]||!(m[i]<m[i-5]))return false;var below=0;for(var k=i-9;k<=i-2;k++)if(X.c[k]<m[k])below++;
   return below>=3&&X.c[i-1]<m[i-1]&&X.h[i-1]>=m[i-1]*0.995&&bear(X,i)&&X.c[i]<X.c[i-1];};
-D["S2-3"]=function(X,i){var m=X.m[20];if(!down(m,i)||!X.m[5][i]||X.c[i]>=X.m[5][i])return false;var w=waveCount(X,20,i,60);
+D["S2-3"]=function(X,i){var m=X.m[20];if(!down(m,i)||!(bear(X,i)||bear(X,i-1))||!X.m[5][i]||X.c[i]>=X.m[5][i])return false;var w=waveCount(X,20,i,60);
   return w.cnt>=2&&m[i-1]>w.prev?"20선 "+(w.cnt+1)+"번째 상승 봉우리":false;};
-D["S2-4"]=function(X,i){var res=false;[60,240].forEach(function(p){var m=X.m[p];if(res||!m[i-30])return;
-  var broke=false;for(var k=i-30;k<i-2;k++)if(X.c[k]>=m[k]&&X.c[k+1]<m[k+1])broke=true;
-  if(broke&&X.h[i]>=m[i]*0.99&&X.c[i]<m[i]&&bear(X,i)&&!(m[i]>m[i-10]*1.02))res=p+"선 역할전환(지지→저항)";});return res;};
+D["S2-4"]=function(X,i){var res=false;if(!bear(X,i))return false;[20,60,240].forEach(function(p){var m=X.m[p];if(res||!m[i-30])return;
+  var w=p===20?15:30,b=-1;for(var k=i-w;k<i-2;k++)if(X.c[k]>=m[k]&&X.c[k+1]<m[k+1])b=k+1;if(b<0||i-b<3)return;
+  for(k=b;k<=i;k++)if(X.c[k]>=m[k])return;if(minOf(X.l,b,i-1)>m[i]*0.97)return;
+  if(X.h[i]>=m[i]*0.99&&!(m[i]>m[i-10]*1.02))res=p+"선 역할전환(지지→저항)";});return res;};
 D["S2-5"]=function(X,i){var a=X.m[5],b=X.m[20];if(!dc(a,b,i)||!b[i-40])return false;var t=0,inT=false;
   for(var k=i-40;k<i;k++){var g=(a[k]-b[k])/b[k];if(g>0&&g<0.006){if(!inT){t++;inT=true;}}else if(g>0.012)inT=false;}
   return t>=2;};
@@ -972,88 +1002,142 @@ D["S4-2"]=function(X,i){var up_=X.h[i]-bTop(X,i),rng=X.h[i]-X.l[i];if(!hiCtx(X,i
 D["S4-3"]=function(X,i){var m=X.m[20];return m[i]&&bBot(X,i-1)>m[i-1]&&bTop(X,i)<m[i];};
 D["S5-1"]=function(X,i){var a=X.m[5];if(!down(a,i))return false;var d20=dbl(X,20,false,i,60,0.03);if(!d20)return false;
   var q=X.pv[5],P=confirmed(q.hi,i,0,25).filter(function(k){return k<i-1;});if(!P.length)return false;
-  return within(a[i-1],a[P[P.length-1]],0.03)&&P[P.length-1]>d20[0];};
+  return within(a[i-1],a[P[P.length-1]],0.03)&&P[P.length-1]>=d20[1]-15;};
 D["S5-2"]=function(X,i){var P=confirmed(X.ph,i,5,60);if(P.length<2)return false;var b=P[P.length-1],a=P[P.length-2];
   if(b+5!==i||b-a<8)return false;return X.h[b]>X.h[a]&&X.rsi[a]!=null&&X.rsi[b]<X.rsi[a]-3?("RSI "+X.rsi[a].toFixed(0)+" → "+X.rsi[b].toFixed(0)):false;};
 D["S5-3"]=function(X,i){if(!gc(X.m[5],X.m[20],i))return false;var t=lastTwo(X,20,true,i,120);if(!t)return false;var a=X.m[20];
   return a[t[1]]<a[t[0]]?"20선 바닥 "+fmt(a[t[0]])+" → "+fmt(a[t[1]])+" (낮아짐)":false;};
 D["S5-4"]=function(X,i){var a=X.m[20],b=X.m[60];return b[i-10]&&a[i]<b[i]&&b[i]<b[i-10]&&X.h[i]>=b[i]*0.99&&X.c[i]<b[i];};
-D["S5-5"]=function(X,i){var a=X.m[6];if(!a||!a[i])return false;return (X.c[i-1]>=a[i-1]&&X.c[i]<a[i]&&a[i]<=a[i-1])||(X.c[i]<a[i]&&down(a,i));};
+D["S5-5"]=function(X,i){var a=X.m[6];if(!a||!a[i]||!dcC(X,a,i))return false;for(var k=i-2;k>i-13&&k>6;k--)if(dcC(X,a,k))return "6개월선 이탈 "+X.bars[k].t.slice(0,7)+" · "+X.bars[i].t.slice(0,7);return false;};
+function dcC(X,a,i){return a[i-1]!=null&&X.c[i-1]>=a[i-1]&&X.c[i]<a[i];}
 D["S5-7"]=function(X,i){var a=X.m[20],b=X.m[60];if(!b[i]||!(a[i]<b[i]))return false;var P=confirmed(X.ph,i,5,50);if(P.length<2)return false;
-  var p1=P[P.length-2],p2=P[P.length-1];if(p2+5!==i)return false;
+  var p1=P[P.length-2],p2=P[P.length-1];if(p2+5!==i||!(a[p1]<b[p1]&&a[p2]<b[p2])||X.h[p2]>X.h[p1]*1.03||!(X.c[i]<X.m[5][i]))return false;
   function capped(k){return [a[k],b[k]].some(function(m){return m&&X.h[k]>=m*0.99&&X.c[k]<m*1.01;});}
-  return capped(p1)&&capped(p2);};
-D["S5-9"]=function(X,i){var m=X.m[5];if(!(X.c[i-1]>=m[i-1]&&X.c[i]<m[i]))return false;var q=X.pv[20],H=confirmed(q.hi,i,q.w,40);
-  if(H.length!==1)return false;var P=confirmed(X.ph,i,5,40);if(P.length<2)return false;var a=P[P.length-2],b=P[P.length-1];
-  return within(X.h[b],X.h[a],0.03)&&b-a>=4;};
-D["S5-10"]=function(X,i){return i>1&&bear(X,i)&&bear(X,i-1)&&X.c[i]<X.o[i-1];};
-D["S5-11"]=function(X,i){var a=X.m[20],b=X.m[60],d=X.m[240];if(!d[i-1])return false;
-  var now=a[i]<b[i]&&b[i]<d[i],prev=a[i-1]<b[i-1]&&b[i-1]<d[i-1];return now&&!prev&&X.c[i]<a[i];};
-D["S5-12"]=function(X,i){var a=X.m[5];if(!down(a,i))return false;return !!(dbl(X,60,false,i,120,0.03)&&dbl(X,20,false,i,60,0.03)&&
-  (function(){var q=X.pv[5],P=confirmed(q.hi,i,0,20).filter(function(k){return k<i-1;});return P.length&&within(a[i-1],a[P[P.length-1]],0.03);})());};
+  return capped(p1)||capped(p2);};
+D["S5-9"]=function(X,i){var a=X.m[5],H=confirmed(X.pv[20].hi,i,5,40);if(H.length!==1)return false;
+  var P=hi5(X,i,30);if(P.length<2)return false;var h1=P[P.length-2],h2=P[P.length-1];if(!within(a[h2],a[h1],0.03))return false;var v=minOf(a,h1,h2);
+  if(!(a[i]<v&&a[i-1]>=v))return false;var Q=confirmed(X.ph,i,5,40),A=Q.length>1&&within(X.h[Q[Q.length-1]],X.h[Q[Q.length-2]],0.03)&&Q[Q.length-1]-Q[Q.length-2]>=4;
+  return A?"A형 쌍봉+쌍봉":"B형 쌍봉+5하방";};
+D["S5-10"]=function(X,i){if(!(i>1&&bear(X,i)&&X.c[i]<X.o[i-1]))return false;var d=X.m[12]&&X.m[12][i];return "전달 시가 "+fmt(X.o[i-1])+" 이탈"+(d&&X.c[i]>d?" · 12개월선(≈240일) "+fmt(d)+" 방향 하락 위험":"");};
+D["S5-11"]=function(X,i){var a=X.m[20],b=X.m[60],d=X.m[240];function rev(k){return d[k]!=null&&a[k]<b[k]&&b[k]<d[k];}
+  if(!d[i-1]||!rev(i))return false;function fail(k){return rev(k)&&a[k]<a[k-3]&&X.h[k]>=a[k]*0.99&&X.c[k]<a[k]&&bear(X,k);}
+  if(!fail(i))return false;for(var k=i-1;k>i-120&&k>3&&rev(k);k--)if(fail(k))return false;return "20선 반등 실패";};
+D["S5-12"]=function(X,i){var a=X.m[5];if(!down(a,i))return false;var t6=dbl(X,60,false,i,140,0.03),t2=dbl(X,20,false,i,60,0.03);return !!(t6&&t2&&t2[1]>=t6[1]-20&&
+  (function(){var q=X.pv[5],P=confirmed(q.hi,i,0,20).filter(function(k){return k<i-1&&k>=t2[1]-15;});return P.length&&within(a[i-1],a[P[P.length-1]],0.03);})());};
 
 D["B01"]=function(X,i){var a=X.m[20],b=X.m[60];if(!up(a,i)||!(a[i]>b[i]))return false;var g=-1;
   for(var k=i;k>i-120&&k>0;k--){if(dc(a,b,k))return false;if(gc(a,b,k)){g=k;break;}}
   if(g<0||i-g<10)return false;return a[i-1]<maxOf(a,g,i)*0.985?"GC "+X.bars[g].t+" 이후 데드 없음":false;};
-D["B02"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!d[i]||!(b[i]>d[i]))return false;var q=X.pv[5],L=confirmed(q.lo,i,q.w,30);
-  if(L.length<2)return false;var p1=L[L.length-2],p2=L[L.length-1];if(p2+q.w!==i)return false;
-  function inb(k){return a[k]<=b[k]&&a[k]>=d[k];}return inb(p1)&&inb(p2)&&X.c[i]>a[i];};
-D["B03"]=function(X,i){if(!crossUpBody(X,X.m[20],i))return false;for(var k=i-20;k<i;k++)if(k>0&&X.c[k]/X.c[k-1]-1>=0.10)return "급등일 "+X.bars[k].t;return false;};
-D["B04"]=function(X,i){var a=X.m[20],b=X.m[60],m=X.m[5];if(!b[i-20]||!(a[i]>b[i]&&rising(a,i,5)&&rising(b,i,10)))return false;
-  if(maxOf(X.h,i-20,i-3)<a[i]*1.08)return false;
-  return minOf(X.l,i-5,i-1)<=a[i]*1.01&&X.c[i-1]<=m[i-1]&&X.c[i]>m[i]&&bull(X,i);};
-D["B05"]=function(X,i){var a=X.m[20],b=X.m[60],m=X.m[5];if(!b[i]||!(a[i]>b[i]))return false;var hh=maxOf(X.h,i-15,i),ll=minOf(X.l,i-10,i);
-  return (hh-ll)/hh>=0.10&&X.c[i-1]<m[i-1]&&X.c[i]>m[i]&&up(m,i)?"고점 대비 -"+((hh-ll)/hh*100).toFixed(0)+"%":false;};
-D["B06"]=function(X,i){var a=X.m[20],b=X.m[60];if(!crossUpBody(X,X.m[5],i)||!(X.c[i]>a[i]))return false;var g=[];
-  for(var k=i;k>i-250&&k>20;k--)if(gc(a,b,k))g.push(k);if(g.length<2||i-g[0]>40)return false;
-  var m1=minOf(a,g[0]-20,g[0]),m0=minOf(a,g[1]-20,g[1]);return m1>=m0*0.995?"진골드 "+X.bars[g[0]].t:false;};
-D["B08"]=function(X,i){var out=false;[60,20].forEach(function(p){if(out)return;var a=X.m[p];if(!up(a,i))return;var q=X.pv[p],L=confirmed(q.lo,i,q.w,p===60?250:120);
-  if(L.length<1)return;var t0=a[L[L.length-1]],t1=a[i-1];if(!(t1>0))return;
-  if(p===20){if(!(X.m[20][i]>X.m[60][i]))return;var pk=confirmed(q.hi,i,q.w,60);if(!pk.length||a[pk[pk.length-1]]<t1*1.03)return;}
-  if(within(t1,t0,0.03))out=p+"W자";else if(t1>t0)out=p+"N자";});return out;};
-D["B09"]=function(X,i){return gc(X.m[60],X.m[240],i)?(rising(X.m[20],i,3)?"20선 상승 동반":"빅골드"):false;};
+D["B02"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!d[i]||!(b[i]>d[i])||!rising(d,i,10))return false;var L=lo5(X,i,30);
+  if(L.length<2)return false;var p1=L[L.length-2],p2=L[L.length-1];if(p2+3!==i)return false;
+  function inb(k){return a[k]<=b[k]&&a[k]>=d[k];}return inb(p1)&&inb(p2)&&X.c[i]>a[i]?(a[p2]>=a[p1]?"두 번째 바닥이 높음(N자형)":"두 번째 바닥이 낮음"):false;};
+D["B03"]=function(X,i){var a=X.m[5],b=X.m[20],s=-1,k;if(!b[i])return false;for(k=i-20;k<i-2;k++)if(k>0&&X.c[k]/X.c[k-1]-1>=0.10)s=k;if(s<0)return false;
+  if(crossUpBody(X,b,i)){for(k=s+1;k<i;k++)if(a[k]<b[k])return "20일형 · 급등일 "+X.bars[s].t;return false;}
+  if(!crossUpBody(X,a,i)||!(a[i]>b[i]))return false;var dn=0;for(k=s+1;k<=i;k++){if(a[k]<b[k])return false;if(a[k]<a[k-1])dn++;}
+  return dn>=2?"5일형 · 급등일 "+X.bars[s].t:false;};
+D["B04"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!d[i]||!(b[i]>d[i])||!rising(d,i,10)||!(a[i]<b[i])||!crossUpBody(X,a,i))return false;
+  var k0=xBack(a,b,i,-1,30);if(k0<0||hi5(X,i,i-k0).length)return false;var near=false;
+  for(var k=k0;k<=i;k++){if(X.c[k]<d[k]*0.98)return false;if(X.l[k]<=d[k]*1.03)near=true;}
+  return near?"60선 "+fmt(d[i])+" 지지":false;};
+D["B05"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!d[i]||!(b[i]>d[i])||!crossUpBody(X,a,i))return false;var k,s=-1;
+  for(k=i;k>i-12&&k>1;k--)if(a[k-1]>=d[k-1]&&a[k]<d[k]){s=k;break;}if(s<0)return false;
+  if(lo5(X,i,i-s).length)return false;var L=lo5(X,s,40);if(L.length&&!(minOf(a,s,i)<a[L[L.length-1]]))return false;
+  var hh=maxOf(X.h,i-15,i),ll=minOf(X.l,s,i);return (hh-ll)/hh>=0.10?"고점 대비 -"+((hh-ll)/hh*100).toFixed(0)+"%":false;};
+D["B06"]=function(X,i){var a=X.m[20],m=X.m[5];if(!crossUpBody(X,m,i)||!(X.c[i]>a[i])||!(a[i]>X.m[60][i]))return false;var q=gcGrade(X,i,250);
+  if(!q||q.grade!=="진"||i-q.g>40||i-q.g<4||a[q.g]<a[q.p])return false;
+  var pk=argMax(X.c,q.g,i-1);if(X.c[pk]<X.c[q.g]*1.03||i-pk<2)return false;
+  for(var k=pk+1;k<i;k++)if(m[k]<m[k-1])return "진골드 "+X.bars[q.g].t;return false;};
+D["B08"]=function(X,i){var a=X.m[20],b=X.m[60];if(!up(a,i)||!b[i])return false;var q6=X.pv[60],L6=confirmed(q6.lo,i,8,250),H6=confirmed(q6.hi,i,8,160);
+  if(!L6.length||!H6.length)return false;var h=H6[H6.length-1],f=L6.filter(function(k){return k<h;});if(!f.length)return false;
+  var L2=confirmed(X.pv[20].lo,i,5,120).filter(function(k){return k>h;});if(!L2.length)return false;
+  function ty(x,y){return x<y*0.97?"":(x<=y*1.03?"W":"N");}
+  var t6=ty(minOf(b,h,i),b[f[f.length-1]]),t2=ty(a[i-1],a[L2[L2.length-1]]);if(!t6||!t2)return false;
+  return {NN:"A형",WN:"B형",NW:"C형",WW:"D형"}[t6+t2]+" · 60선 "+t6+"자 + 20선 "+t2+"자";};
+D["B09"]=function(X,i){var a=X.m[20],b=X.m[60],d=X.m[240];if(!d[i]||!(b[i]>d[i]))return false;var g=xBack(b,d,i,1,60);if(g<0||g===i)return false;
+  function dip(k){return a[k]<a[k-1];}
+  function hit(k){if(!(a[k]>b[k]*0.97))return "";var f=false;for(var j=k-1;j>=Math.max(g,k-15);j--)if(dip(j)){f=true;break;}if(!f)return "";
+    return crossUpBody(X,a,k)?"몸통 골든크로스":(up(a,k)&&X.c[k]>a[k]?"20선 상승 전환":"");}
+  var r=hit(i);if(!r)return false;for(var k=g+1;k<i;k++)if(hit(k))return false;return "빅골드 "+X.bars[g].t+" 뒤 "+r;};
 D["B10"]=function(X,i){var a=X.m[20][i],b=X.m[60][i];return b&&bull(X,i)&&Math.abs(a-b)/b<=0.04&&X.o[i]<Math.min(a,b)&&X.c[i]>Math.max(a,b);};
-D["B11"]=function(X,i){var a=X.m[5];if(!up(a,i)||!X.m[60][i]||X.c[i]<X.m[60][i])return false;var q=X.pv[5],L=confirmed(q.lo,i,q.w,40);
-  var t20=lastTwo(X,20,true,i,150);if(!L.length||!t20)return false;return X.m[20][i]>X.m[60][i]&&a[i-1]>a[L[L.length-1]]&&X.m[20][t20[1]]>X.m[20][t20[0]]&&rising(X.m[20],i,3);};
-D["B12"]=function(X,i){var P=confirmed(X.ph,i,5,150).filter(function(k){return k<i-15;});if(!P.length)return false;var p=P[P.length-1],lv=X.h[p];
-  var b=-1;for(var k=i-15;k<i;k++)if(X.c[k-1]<=lv&&X.c[k]>lv){b=k;}if(b<0)return false;
-  for(var k2=b+1;k2<i;k2++)if(X.l[k2]<=lv*1.02)return false;return X.l[i]<=lv*1.02&&X.c[i]>=lv&&bull(X,i)?"돌파 기준 "+fmt(lv):false;};
-D["B13"]=function(X,i){var d=X.m[240];if(!d[i]||X.c[i]>=d[i]||!up(X.m[5],i))return false;if(X.c[i]>maxOf(X.h,i-250,i)*0.55)return false;
-  return !!dbl(X,5,true,i,30,0.04);};
-D["B14"]=function(X,i){var g=-1;for(var k=i-20;k>=i-80;k--)if(gc(X.m[60],X.m[240],k)){g=k;break;}if(g<0)return false;
-  var hh=maxOf(X.h,g,i-1),ll=minOf(X.l,g,i-1);return (hh-ll)/ll<=0.20&&X.c[i]>hh&&X.c[i-1]<=hh?"빅골드 "+X.bars[g].t:false;};
-D["B15"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!d[i]||!(b[i]<d[i]&&X.c[i]>d[i]&&a[i]>d[i]&&up(a,i)))return false;
-  var q=X.pv[5],L=confirmed(q.lo,i,q.w,30);return L.length>0&&a[i-1]>a[L[L.length-1]];};
+D["B11"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!up(a,i)||!d[i]||!(b[i]>d[i])||X.c[i]<b[i])return false;var L=lo5(X,i,40),t=lastTwo(X,20,true,i,150);if(!L.length||!t)return false;
+  return a[i-1]>a[L[L.length-1]]&&a[i-1]>=b[i-1]*0.99&&b[t[1]]>b[t[0]]&&b[t[1]]>=d[t[1]]*0.99&&rising(b,i,3);};
+D["B12"]=function(X,i){var k,P=confirmed(X.ph,i,5,150).filter(function(k){return k<i-15;}),b=-1;
+  if(!bull(X,i))return false;
+  if(P.length){var lv=X.h[P[P.length-1]];for(k=i-15;k<i;k++)if(X.c[k-1]<=lv&&X.c[k]>lv)b=k;
+    if(b>0&&X.l[i]<=lv*1.02&&X.c[i]>=lv){var first=true;for(k=b+1;k<i;k++)if(X.l[k]<=lv*1.02)first=false;if(first)return "고점 돌파형 · 기준 "+fmt(lv);}}
+  var a=X.m[20],d=X.m[60];if(!d[i]||!(a[i]>d[i])||!(X.l[i]<=a[i]*1.02&&X.c[i]>=a[i]))return false;b=-1;
+  for(k=i-15;k<i;k++)if(k>5&&X.c[k-1]<=a[k-1]&&X.c[k]>a[k])b=k;if(b<0||maxOf(X.h,b,i-1)<a[b]*1.03)return false;
+  for(k=b-3;k<b;k++)if(!(X.c[k]<a[k]))return false;var away=false;
+  for(k=b+1;k<i;k++){if(X.l[k]>a[k]*1.02)away=true;else if(away)return false;}return away?"20일선 돌파형":false;};
+D["B13"]=function(X,i){var d=X.m[240],a=X.m[5];if(!d[i]||Math.abs(X.c[i]/d[i]-1)>0.20||!(X.c[i]>a[i]))return false;
+  var L=lo5(X,i,40);if(L.length<2||L[L.length-1]+3!==i)return false;var p1=L[L.length-2],p2=L[L.length-1];if(!within(a[p2],a[p1],0.05))return false;
+  var h=argMax(X.h,i-500,i);if(!d[h]||X.h[h]<d[h]*1.4||minOf(X.l,p1-5,i)>X.h[h]*0.65)return false;
+  return "고점 "+X.bars[h].t+" 대비 "+((X.c[i]/X.h[h]-1)*100).toFixed(0)+"% · 240선 "+(X.c[i]>=d[i]?"위":"아래");};
+D["B14"]=function(X,i){var b=X.m[60],d=X.m[240];if(!d[i]||!(b[i]>d[i])||!bull(X,i))return false;var g=xBack(b,d,i,1,140);if(g<0||i-g<30)return false;
+  var p=argMax(X.h,g,i-1),n=i-p;if(n<40||n>90||minOf(X.l,p,i)>X.h[p]*0.93)return false;
+  var hh=maxOf(X.h,i-20,i-1),ll=minOf(X.l,i-20,i-1);return (hh-ll)/ll<=0.18&&X.c[i]>hh&&X.c[i-1]<=hh?"고점 "+X.bars[p].t+" 뒤 "+n+"봉 조정":false;};
+D["B15"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!d[i]||!(X.c[i]>d[i]&&X.c[i]>b[i]))return false;var g=xBack(a,d,i,1,40);if(g<0||!(b[g]<d[g]))return false;
+  var L=lo5(X,i,i-g).filter(function(k){return k>g;});if(!L.length)return false;var p=L[0];for(var k=g;k<=i;k++)if(a[k]<d[k])return false;
+  var lv=maxOf(X.h,g,p);return X.c[i]>lv&&maxOf(X.c,p,i-1)<=lv?"직전 단기 고점 "+fmt(lv)+" 회복":false;};
 D["B18"]=function(X,i){var P=maxOf(X.h,i-120,i-16);if(!(X.c[i]>P&&X.c[i-1]<=P&&bull(X,i)))return false;var near=0;
   for(var k=i-15;k<i;k++)if(X.c[k]>=P*0.95)near++;return near>=10?"앞고점 "+fmt(P):false;};
-D["B19"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!d[i-10]||!(a[i]>b[i]&&b[i]>d[i])||(a[i-1]>b[i-1]&&b[i-1]>d[i-1]))return false;
+D["B19"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!d[i-10]||!bull(X,i)||!(a[i]>b[i]&&b[i]>d[i])||(a[i-1]>b[i-1]&&b[i-1]>d[i-1]))return false;
   for(var k=i-10;k<i;k++){var s=spread3(X,k);if(s!=null&&s<=0.025)return true;}return false;};
-D["B20"]=function(X,i){var L=confirmed(X.pl,i,5,120);if(L.length<4)return false;var t=L.slice(-4);if(t[3]+5!==i)return false;
-  var v=t.map(function(k){return X.l[k];});return within(v[1],v[0],0.05)&&v[3]>=v[2]&&X.c[i]>X.m[5][i];};
-D["B21"]=function(X,i){var a=X.m[20];if(!up(X.m[5],i)||!(X.c[i]>a[i]))return false;var P=confirmed(X.ph,i,5,60);if(P.length<2)return false;
-  var p1=P[P.length-2],p2=P[P.length-1];if(!within(X.h[p2],X.h[p1],0.03))return false;var touch=false;
-  for(var k=p2;k<i;k++)if(X.l[k]<=a[k]*1.01&&X.c[k]>=a[k]*0.99)touch=true;return touch;};
-D["B23"]=function(X,i){var b=X.m[60],d=X.m[240];return d[i]&&crossUpBody(X,d,i)&&rising(b,i,5)&&Math.abs(b[i]-d[i])/d[i]<=0.05;};
+D["B20"]=function(X,i){var L=lo5(X,i,90),a=X.m[5];if(L.length<4)return false;var t=L.slice(-4);if(t[3]+3!==i||!(X.c[i]>a[i]))return false;
+  var v=t.map(function(k){return a[k];});return within(v[1],v[0],0.06)&&within(v[3],v[2],0.06)&&v[3]>v[2]?"3번 "+fmt(v[2])+" < 4번 "+fmt(v[3]):false;};
+D["B21"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!d[i]||!up(a,i)||!bull(X,i)||!(X.c[i]>b[i]&&b[i]>d[i])||!rising(b,i,5)||!rising(d,i,10))return false;
+  var H=hi5(X,i,45);if(H.length<2)return false;var h1=H[H.length-2],h2=H[H.length-1];if(!within(a[h2],a[h1],0.04))return false;
+  for(var k=h1;k<=h2;k++)if(a[k]<b[k])return false;var t=minOf(a.map(function(x,j){return x/b[j];}),Math.max(h2,i-15),i);return t<=1.015&&t>=0.97;};
+D["B23"]=function(X,i){var b=X.m[60],d=X.m[240];if(!d[i]||!(b[i]>d[i])||!crossUpBody(X,b,i)||!rising(d,i,10))return false;
+  if(!(b[i]>=b[i-1]))return false;for(var k=i-10;k<i;k++)if(X.c[k]<b[k]&&X.c[k-1]<b[k-1])return true;return false;};
 D["B24"]=function(X,i){var a=X.m[5];if(!up(a,i)||X.c[i]<a[i])return false;var flat=0;for(var k=i-1;k>i-10;k--){if(Math.abs(a[k]/a[k-1]-1)<=0.004)flat++;else break;}
-  if(flat<4)return false;for(var k2=i-25;k2<i-4;k2++)if(D["B19"](X,k2))return "블랙홀 GC "+X.bars[k2].t;return false;};
-D["B25"]=function(X,i){var d=X.m[240];return d[i]&&X.c[i-1]<d[i-1]&&X.c[i]>d[i]&&!!dbl(X,60,true,i,250,0.08);};
-D["B26"]=function(X,i){var a=X.m[5];if(!up(a,i)||!(a[i]>X.m[20][i]))return false;var q=X.pv[5],L=confirmed(q.lo,i,q.w,40);if(L.length<2)return false;
-  var t=L.slice(-2).map(function(k){return a[k];});t.push(a[i-1]);return t[0]<t[1]&&t[1]<t[2]&&(i-1-L[L.length-1])>=3;};
-D["B27"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!gc(a,b,i)||!(b[i]>d[i])||!rising(d,i,10))return false;
-  return minOf(a,i-10,i)>=b[i]*0.97;};
-D["B28"]=function(X,i){var s=-1;for(var k=i-15;k<i-1;k++)if(k>0&&X.c[k]/X.c[k-1]-1>=0.15)s=k;if(s<0)return false;var hh=maxOf(X.h,s,i);
-  return minOf(X.l,s+1,i)>=hh*0.93&&bull(X,i)&&X.c[i]>X.m[5][i]&&X.c[i-1]<=X.m[5][i-1]?"급등일 "+X.bars[s].t:false;};
-D["B29"]=function(X,i){var hh=maxOf(X.h,i-63,i-1),ll=minOf(X.l,i-63,i-1);return X.m[60][i]&&X.c[i]>hh&&X.c[i-1]<=hh&&X.m[5][i]>X.m[60][i]&&(hh-ll)/ll<=0.35?"3개월 고가 "+fmt(hh):false;};
-D["B30"]=function(X,i){var a=X.m[20],b=X.m[60];return b[i]&&a[i]<b[i]&&up(a,i)&&X.c[i]>a[i]?"목표 60선 "+fmt(b[i]):false;};
-D["B31"]=function(X,i){var a=X.m[5],d=X.m[240];if(!d[i-10]||!(d[i]>d[i-10])||!gc(a,d,i))return false;for(var k=i-5;k<i;k++)if(dc(a,d,k))return "데드 "+X.bars[k].t;return false;};
+  if(flat<4||!(X.c[i]>maxOf(X.c,i-flat,i-1)))return false;for(var k2=i-25;k2<i-4;k2++)if(D["B19"](X,k2))return minOf(X.c,k2,i)>=X.m[20][k2]*0.98?"블랙홀 GC "+X.bars[k2].t:false;return false;};
+D["B25"]=function(X,i){var a=X.m[20],d=X.m[240];if(!d[i]||!crossUpBody(X,d,i))return false;var n=0;for(var k=i-120;k<i;k++)if(X.c[k]<d[k])n++;if(n<90)return false;
+  if(dbl(X,60,true,i,250,0.08))return "60선 쌍바닥형";var L=confirmed(X.pv[20].lo,i,5,200);if(L.length<4)return false;var v=L.slice(-4).map(function(k){return a[k];});
+  return Math.max.apply(0,v)/Math.min.apply(0,v)<=1.15?"20선 더블 쌍바닥형":false;};
+D["B26"]=function(X,i){var a=X.m[5],b=X.m[20];if(!up(a,i)||!b[i]||!(a[i]>b[i])||!rising(b,i,5)||!(X.c[i]>a[i]))return false;var L=lo5(X,i,40);if(!L.length)return false;var p=L[L.length-1];
+  var H=hi5(X,i,50),h2=H.filter(function(k){return k>p;}),h1=H.filter(function(k){return k<p;});
+  if(!h2.length||!h1.length||i-1-p<5)return false;return a[i-1]>a[p]*1.003&&within(a[h2[h2.length-1]],a[h1[h1.length-1]],0.08)?"5선 바닥 "+fmt(a[p])+" → "+fmt(a[i-1]):false;};
+D["B27"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!d[i]||!rising(d,i,10)||!(b[i]<b[i-5])||!(a[i]<b[i])||!crossUpBody(X,a,i))return false;
+  var H=confirmed(X.pv[20].hi,i,5,45);if(!H.length)return false;var h=H[H.length-1];if(!(b[h]>d[h]))return false;
+  var P=confirmed(X.pv[20].hi,i,5,null),pr=P.length>1?P[P.length-2]:-1;if(pr>=0&&h-pr<40&&b[pr]>=b[h]*0.97)return false;
+  var L=lo5(X,i,45).filter(function(k){return k>h&&a[k]<b[k];});if(L.length<1)return false;
+  var p1=L[L.length-1],q=a[i]>a[i-1]?argMax(a.map(function(x){return -x;}),Math.max(p1+1,i-6),i):-1;
+  if(L.length>1&&i-p1<=7)return "5선 바닥 "+X.bars[L[L.length-2]].t+" · "+X.bars[p1].t;
+  return q>p1+4&&hi5(X,i,i-p1).length?"5선 바닥 "+X.bars[p1].t+" · "+X.bars[q].t:false;};
+D["B28"]=function(X,i){var s=-1,b=X.m[20],d=X.m[60];if(!d[i]||!(b[i]>d[i]))return false;for(var k=i-15;k<i-1;k++)if(k>0&&X.c[k]/X.c[k-1]-1>=0.15)s=k;if(s<0)return false;
+  var lo=minOf(X.l,s+1,i),r=(X.c[s]-lo)/(X.c[s]-X.c[s-1]),dn=(lo/X.c[s]-1)*100;if(r>0.5||dn< -15||!(lo<X.c[s]))return false;
+  return bull(X,i)&&X.c[i]>X.m[5][i]&&X.c[i-1]<=X.m[5][i-1]?"급등일 "+X.bars[s].t+" · 조정 "+dn.toFixed(1)+"% · 되돌림 "+(r<=1/3?"1/3 이내":"1/2 이내"):false;};
+D["B29"]=function(X,i){var s=i-63,hh=maxOf(X.h,s,i-1),ll=minOf(X.l,s,i-1);if(s<0||!X.m[60][i]||!bull(X,i)||!(X.c[i]>hh&&X.c[i-1]<=hh)||!(X.m[5][i]>X.m[60][i])||!rising(X.m[60],i,5)||(hh-ll)/ll>0.35)return false;
+  var t=0,last=-99;for(var k=s;k<i;k++)if(X.h[k]>=hh*0.97){if(k-last>=5)t++;last=k;}
+  return t>=2&&minOf(X.l,i-21,i-1)>=minOf(X.l,s,i-43)*0.98?"3개월 고점대 "+fmt(hh)+" · "+t+"번 막힘":false;};
+D["B30"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60],k;if(!d[i]||!(b[i]<d[i])||!bull(X,i)||!(X.c[i]>a[i]&&X.c[i]>b[i])||!(X.c[i-1]<=a[i-1])||X.c[i]>=d[i])return false;
+  var r=-1,u=-1;for(k=i-1;k>=i-10&&k>0;k--)if(X.l[k]<=b[k]*1.015&&X.c[k]>=b[k]*0.985){u=k;break;}if(u<0)return false;
+  for(k=u-1;k>=i-40&&k>0;k--){if(X.c[k]>d[k])return false;if(X.h[k]>=d[k]*0.985&&X.c[k]<d[k]&&b[k]<d[k]){r=k;break;}}if(r<0||u-r<2)return false;
+  for(k=r;k<i;k++)if(X.c[k]<b[k]*0.97)return false;return "60선 저항 "+X.bars[r].t+" → 20선 지지 "+X.bars[u].t+" · 1차 목표 60선 "+fmt(d[i]);};
+D["B31"]=function(X,i){var a=X.m[5],b=X.m[20],e=X.m[60],d=X.m[240];if(!d[i-10]||!(d[i]>d[i-10])||!gc(a,d,i)||!(e[i]>b[i]))return false;for(var k=i-5;k<i;k++)if(dc(a,d,k)&&e[k]>b[k]&&b[k]>a[k])return "데드 "+X.bars[k].t;return false;};
 D["B32"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60],e=X.m[240];if(!e[i-40])return false;
   var now=a[i]>b[i]&&b[i]>d[i]&&d[i]>e[i],prev=a[i-1]>b[i-1]&&b[i-1]>d[i-1]&&d[i-1]>e[i-1];if(!now||prev)return false;
-  for(var k=i-40;k<i-20;k++)if(Math.abs(b[k+20]/b[k]-1)<=0.03&&Math.abs(d[k+20]/d[k]-1)<=0.03)return true;return false;};
-D["B33"]=function(X,i){return gc(X.m[5],X.m[20],i)&&!!dbl(X,60,true,i,150,0.05)&&!!dbl(X,20,true,i,80,0.05)&&!!dbl(X,5,true,i,30,0.05);};
-D["T1"]=function(X,i){var b=X.m[60],d=X.m[240];if(!d[i]||!(X.c[i]>d[i]&&b[i]>d[i]&&up(b,i)))return false;var q=X.pv[60],L=confirmed(q.lo,i,q.w,250);
-  return L.length>0&&b[i-1]>b[L[L.length-1]];};
-D["T2"]=function(X,i){return D["B32"](X,i)&&rising(X.m[20],i,3);};
-D["T5"]=function(X,i){var d=X.m[240];if(!d[i-20]||!(X.c[i-1]<d[i-1]&&X.c[i]>d[i]))return false;for(var k=i-20;k<i-1;k++)if(X.c[k]>=d[k]&&X.c[k+1]<d[k+1])return true;return false;};
+  if(!rising(a,i,1))return false;
+  for(var k=i-40;k<i-20;k++)if(Math.abs(a[k+20]/a[k]-1)<=0.05&&Math.abs(b[k+20]/b[k]-1)<=0.03&&Math.abs(d[k+20]/d[k]-1)<=0.03)return true;return false;};
+D["B33"]=function(X,i){var a=X.m[5],b=X.m[20],d=X.m[60];if(!d[i]||!gc(a,b,i))return false;var H=confirmed(X.pv[60].hi,i,8,160);if(!H.length)return false;var h=H[H.length-1];
+  var F=confirmed(X.pv[60].lo,h,8,250);if(!F.length)return false;var f=F[F.length-1],m2=minOf(d,h,i);if(m2<d[f]*0.95||d[h]<d[f]*1.03)return false;
+  var L2=confirmed(X.pv[20].lo,i,0,90).filter(function(k){return k>h;});var n=argMax(b.map(function(x){return -x;}),i-15,i);
+  if(L2.length&&i-L2[L2.length-1]<=15){n=L2[L2.length-1];L2=L2.slice(0,-1);}if(!L2.length||n-L2[L2.length-1]<8||!within(b[n],b[L2[L2.length-1]],0.06))return false;
+  var L5=lo5(X,i,45).filter(function(k){return Math.abs(k-n)<=15;});if(L5.length<2)return false;var p=L5[L5.length-2],q=L5[L5.length-1];
+  return within(a[q],a[p],0.06)?"저점 마지노 "+fmt(minOf(X.l,q-3,i)):false;};
+function nTurn(X,p,base,i,back,dip){/* p선이 기준선 위에서 봉우리→눌림→상승 전환. 반환 {h,lo} */
+  var a=X.m[p],b=X.m[base],q=X.pv[p];if(!b||b[i]==null||!up(a,i)||!(a[i-1]>=b[i-1]))return null;var H=confirmed(q.hi,i,0,back);if(!H.length)return null;var h=H[H.length-1];
+  if(h>i-3||!(a[h]>b[h])||a[i-1]>a[h]*(1-dip))return null;return {h:h,lo:a[i-1]};}
+D["T1"]=function(X,i){var t=nTurn(X,60,240,i,160,0.005);if(!t||!(X.c[i]>X.m[240][i]))return false;return minOf(X.m[60],t.h-120,t.h)<t.lo?"60선 봉우리 "+X.bars[t.h].t+" 뒤 눌림 마침":false;};
+D["T2"]=function(X,i){var b=X.m[60],d=X.m[240];if(!d[i]||!(b[i]>d[i])||!rising(b,i,10)||!(X.c[i]>X.m[20][i]))return false;var t=nTurn(X,20,60,i,90,0.01);
+  return t?"20선 봉우리 "+X.bars[t.h].t+" 뒤 60선 위에서 재상승":false;};
+D["T3"]=function(X,i){var a=X.m[5],s=X.m[20],b=X.m[60],d=X.m[240];if(!d[i]||!(b[i]>d[i])||!rising(b,i,10)||!(s[i]>b[i])||!bull(X,i))return false;
+  for(var k=i-15;k<=i;k++)if(!(s[k]>s[k-1]))return false;var t=nTurn(X,5,20,i,25,0.005);return t?(longC(X,i)?"장대양봉 동반":"5선 N자"):false;};
+D["T4"]=function(X,i){var b=X.m[60],d=X.m[240];if(!d[i]||!(b[i]<d[i])||!up(b,i))return false;var L=confirmed(X.pv[60].lo,i,8,200);if(!L.length)return false;var p=L[L.length-1];
+  if(!(b[p]<d[p])||b[i-1]<b[p]*0.97)return false;var h=argMax(b,p,i-1);return b[h]>Math.max(b[p],b[i-1])*1.005&&X.c[i]>b[i]?"60선 바닥 "+X.bars[p].t+" · "+X.bars[i-1].t:false;};
+D["T5"]=function(X,i){var b=X.m[60],d=X.m[240];if(!d[i]||!(b[i]<d[i])||!up(b,i)||!(X.c[i]>b[i])||confirmed(X.pv[60].lo,i,8,160).length)return false;
+  var L=confirmed(X.pv[20].lo,i,5,80);return L.length>=2?"20선 바닥 "+X.bars[L[L.length-2]].t+" · "+X.bars[L[L.length-1]].t:false;};
 /* 인서트 / 역 인서트 — 상승과 하락은 정반대형 */
 function insBetween(X,i){var a=X.m[20][i],b=X.m[60][i],lo=Math.min(a,b),hi=Math.max(a,b),hit=[];
   [120,240].forEach(function(p){var v=X.m[p]&&X.m[p][i];if(v!=null&&v>lo&&v<hi)hit.push(p);});return hit;}
@@ -1068,19 +1152,29 @@ D["T8"]=function(X,i){var a=X.m[5],b=X.m[20];if(!b[i]||!(a[i]>b[i])||!up(a,i))re
   var q=X.pv[5],L=confirmed(q.lo,i-1,q.w,60);if(!L.length)return false;var pk=L[L.length-1];if(!(a[i-1]>a[pk]))return false;return "5·20 사이 "+hit.join("·")+"선";};
 D["RV2"]=function(X,i){var a=X.m[5],b=X.m[20];if(!b[i]||!(a[i]<b[i])||!down(a,i))return false;var hit=insBetween5(X,i);if(!hit.length)return false;
   var q=X.pv[5],L=confirmed(q.hi,i-1,q.w,60);if(!L.length)return false;var pk=L[L.length-1];if(!(a[i-1]<a[pk]))return false;return "5·20 사이 "+hit.join("·")+"선";};
-D["T7"]=function(X,i){var a=X.m[20];if(!rising(a,i,3))return false;var P=confirmed(X.ph,i,5,80);if(!P.length)return false;var p=P[P.length-1];
-  var t=lastTwo(X,20,true,i,120);return t&&a[t[1]]>a[t[0]]&&X.c[i-1]<=X.h[p]&&X.c[i]>X.h[p];};
+D["T7"]=function(X,i){var r=false;[[20,60,120],[60,240,250]].forEach(function(z){if(r)return;var t=nTurn(X,z[0],z[1],i,z[2],0.005);if(!t)return;var q=X.pv[z[0]],a=X.m[z[0]],b=X.m[z[1]];
+  var L=confirmed(q.lo,i,0,z[2]).filter(function(k){return k<t.h;});if(!L.length)return;var p=L[L.length-1],H=confirmed(q.hi,p,0,z[2]);if(!H.length)return;
+  for(var k=H[H.length-1];k<=i;k++)if(!(a[k]>=b[k]))return;if(t.lo<a[p]*0.97)return;r=z[0]+"선 갈매기 · 골 "+X.bars[p].t+" · "+X.bars[i-1].t;});return r;};
 /* 3단 매도 엔진 — 1단 녹색캔들은 KJC 전용 지표(산출식 비공개)라 계산하지 않는다 */
 function eBase(X){return X.monthly?X.m[6]:X.m[20];}
 D["E2"]=function(X,i){var b=eBase(X),k=X.monthly?1:3;if(!b||b[i]==null||b[i-k]==null||!(b[i]>b[i-k]))return false;
   return X.c[i-1]>b[i-1]&&bBot(X,i)<=b[i]&&bTop(X,i)>=b[i]?(X.monthly?"6개월선 ":"20선 ")+fmt(b[i]):false;};
 D["E3"]=function(X,i){var b=eBase(X),k=X.monthly?1:3;if(!b||b[i-2*k]==null)return false;
   var s1=b[i]-b[i-k],s0=b[i-1]-b[i-1-k],sp=b[i-1]-b[i-1-k];return s0>0&&s1<=0?(X.monthly?"6개월선 꺾임":"20선 꺾임"):false;};
-D["TS1"]=function(X,i){var a=X.m[20],b=X.m[60];if(!b[i]||!(a[i]>b[i])||!(X.l[i]<=a[i]*1.01&&X.c[i]>=a[i]*0.99))return false;
-  var t=0;for(var k=i-15;k<i;k++)if(X.l[k]<=a[k]*1.01&&X.c[k]>=a[k]*0.99&&!(X.l[k-1]<=a[k-1]*1.01))t++;return t===1;};
-D["TS2"]=function(X,i){var a=X.m[20];return a[i]&&down(a,i)&&X.c[i]<a[i];};
-D["TS3"]=function(X,i){var a=X.m[20];if(!hiCtx(X,i)||!(X.c[i-1]>=a[i-1]&&X.c[i]<a[i]))return false;var out=-1,back=-1;
-  for(var k=i-10;k<i;k++){if(X.c[k-1]>=a[k-1]&&X.c[k]<a[k])out=k;if(out>0&&k>out&&X.c[k]>a[k])back=k;}return out>0&&back>out;};
+function two20(X,i){var a=X.m[20];if(!down(a,i))return null;var H=confirmed(X.pv[20].hi,i,5,80).filter(function(k){return k<i-6;});if(!H.length)return null;var h=H[H.length-1];
+  return minOf(a,h,i-1)<Math.min(a[h],a[i-1])*0.99?a[i-1]/a[h]:null;}
+D["TS1"]=function(X,i){var r=two20(X,i);return r!=null&&r>=0.995&&r<=1.03;};
+D["TS2"]=function(X,i){var r=two20(X,i);return r!=null&&r<0.995&&X.c[i]<X.m[20][i]?"두 번째 봉우리 "+((r-1)*100).toFixed(1)+"%":false;};
+D["TS3"]=function(X,i){if(!hiCtx(X,i)||!bear(X,i))return false;var p=argMax(X.h,i-17,i-3),q=p;for(var k=p+1;k<=Math.min(i-1,p+8);k++)if(X.l[k]<X.l[q])q=k;
+  if(q===p||X.l[q]>X.h[p]*0.88||i-q>8||i-q<2)return false;var t=maxOf(X.c,q,i-1);if(!(t<X.h[p])||(t-X.l[q])<0.5*(X.h[p]-X.l[q]))return false;
+  for(k=q+1;k<i;k++)if(bear(X,k)&&X.c[k]-X.l[q]>=0.5*(X.h[p]-X.l[q]))return false;return "급락 "+((X.l[q]/X.h[p]-1)*100).toFixed(0)+"% 뒤 반등 고점 "+fmt(t);};
+/* 월봉 세 가지: 6개월선이 24·72개월선의 어디에서 골을 만드는가 */
+function mLows(X,i){return confirmed(X.pv[6].lo,i,2,36);}
+D["T9"]=function(X,i){var a=X.m[6],b=X.m[24],d=X.m[72];if(!d||d[i]==null)return false;var L=mLows(X,i);if(L.length<2||L[L.length-1]+2!==i)return false;
+  return L.slice(-2).every(function(k){return d[k]!=null&&a[k]>=Math.min(b[k],d[k])&&a[k]<=Math.max(b[k],d[k]);});};
+D["T10"]=function(X,i){var a=X.m[6],b=X.m[24];if(b[i]==null)return false;var L=mLows(X,i);if(L.length<2||L[L.length-1]+2!==i)return false;
+  for(var k=L[L.length-2];k<=i;k++)if(!(a[k]>b[k]))return false;return a[L[L.length-1]]>=a[L[L.length-2]]*0.95;};
+D["T11"]=function(X,i){var a=X.m[6],b=X.m[24];if(b[i]==null||!up(a,i)||!(a[i-1]>b[i-1])||!rising(b,i,3))return false;var H=confirmed(X.pv[6].hi,i,0,24);return H.length>0&&a[i-1]<a[H[H.length-1]]*0.98;};
 
 function fmt(x){return x==null||!isFinite(x)?"—":(Math.abs(x)>=1000?x.toFixed(0):x.toFixed(2));}
 
@@ -1259,7 +1353,7 @@ function k9core(X,lo0,hi0,ST){
             add(i,5,d>0?"buy":"sell","B",lab+"선 5파동 "+(d>0?"3파 돌파":"3파 이탈"),"1파 "+(d>0?"고점 ":"저점 ")+fmt(v1)+(d>0?" 돌파":" 이탈")+" · 기준 MA"+(lab===String(nm.a5)?nm.a20:lab===String(nm.a20)?nm.a60:nm.a240));}}
         if(seq.length>=3){var k5=seq[2],key5=lab+d+"5|"+k5;
           if(!seen[key5]&&i===k5+q.w){seen[key5]=1;
-            add(i,5,d>0?"sell":"buy","A",lab+"선 5파동 "+(d>0?"완성 · 큰 조정 예정":"하락 완성 · 큰 반등 예정"),"5파 "+(d>0?"고점 ":"저점 ")+X.bars[k5].t);}}
+            add(i,5,d>0?"sell":"buy","A",lab+"선 5파동 "+(d>0?"완성 · 조정 경계":"하락 완성 · 반등 가능 자리"),"5파 "+(d>0?"고점 ":"저점 ")+X.bars[k5].t);}}
       });}
   }
   wave(A5,A20,"5",3,String(nm.a5));wave(A20,A60,"20",5,String(nm.a20));wave(A60,A240,"60",8,String(nm.a60));
@@ -1341,7 +1435,7 @@ function run333(X,ev){
   return {pos:pos,pct:K333_PCT[pos],trades:trades,block:block};
 }
 /* 기존 33패턴(매수 33혁명 · 매도 33패턴) 핵심 신호를 3:3:3 단계로 합친다 (9가지 기법과 겹치는 S2-7·T1·T5·T6·T7·T8·RV1·RV2는 제외) */
-var K333_FIN={"S5-7":1,"S5-11":1,"S5-12":1},K333_DUP={"S2-7":1,"T1":1,"T5":1,"T6":1,"T7":1,"T8":1,"RV1":1,"RV2":1};
+var K333_FIN={"S5-7":1,"S5-11":1,"S5-12":1},K333_DUP={"S2-7":1,"T1":1,"T4":1,"T5":1,"T6":1,"T7":1,"T8":1,"RV1":1,"RV2":1};
 function events333(X,ev9,evAll,keys){
   var out=ev9.slice();
   (evAll||[]).forEach(function(e){if(K333_DUP[e.id]||(keys&&!keys[e.id]))return;
@@ -1355,15 +1449,19 @@ function intra(Xd,Xm){
   var ev=[],last={},A5=Xd.m[5],A20=Xd.m[20],A60=Xd.m[60],q20=Xd.pv[20],m20=Xm.m[20],pv=Xm.pv[20],nine={},day="",di=-1,cuts=0;
   k9(Xm).forEach(function(e){if(e.k===1&&e.tier==="C")nine[e.i+e.side]=1;});
   function add(i,id,note,cool){if(last[id]!=null&&i-last[id]<cool)return;last[id]=i;var c=BYID[id];ev.push({i:i,t:Xm.bars[i].t,id:id,g:c.g,name:c.name,note:note,side:c.g==="buy"?"buy":"sell"});}
+  function mid30(k){var a=Xm.m[60][k],b=Xm.m[240][k];return a!=null&&b!=null&&m20[k]<=a&&m20[k]>=b;}
+  /* 일봉 강한 1파: 장대양봉이 낀 연속 양봉으로 10봉 고가 돌파 → 지금은 그 고점에서 눌리는 중 */
+  function wave1(di){if(!(Xd.c[di]>A60[di]&&A20[di]>A20[di-5]))return 0;for(var k=di-1;k>di-15&&k>10;k--)if(bull(Xd,k)&&bull(Xd,k-1)&&(longC(Xd,k)||longC(Xd,k-1))&&Xd.c[k]>maxOf(Xd.h,k-12,k-2)){
+    var p=argMax(Xd.h,k,di);return p<di&&Xd.c[di]<Xd.h[p]*0.985?Xd.h[p]:0;}return 0;}
   for(var i=1;i<Xm.n;i++){
     var d=String(Xm.bars[i].t).slice(0,10);
     if(d!==day){day=d;cuts=0;while(di+1<Xd.n&&String(Xd.bars[di+1].t).slice(0,10)<d)di++;}
     if(di<5||A60[di]==null||A60[di-5]==null)continue;
-    if(nine[i+"buy"]&&A20[di]>A60[di]&&A20[di]>A20[di-5]&&minOf(Xd.l,di-4,di)<=A20[di]*1.02&&Xd.c[di]>A60[di])add(i,"B07","30분봉 20상방 완성",13);
+    if(up(m20,i)&&Xm.m[60][i]&&m20[i]>Xm.m[60][i]&&Xm.c[i]>m20[i]){var w=wave1(di);if(w)add(i,"B07","1파 고점 "+fmt(w)+" 뒤 눌림 · 30분봉 20선 재상승",26);}
     if(nine[i+"sell"]&&A20[di]<A20[di-3]&&confirmed(q20.hi,di,q20.w,60).length===1)add(i,"S5-6","30분봉 20하방 완성",13);
     var lo=confirmed(pv.lo,i,pv.w,130);
-    if(lo.length>1&&lo[lo.length-1]+pv.w===i){var b1=m20[lo[lo.length-2]],b2=m20[lo[lo.length-1]];
-      if(b2>=b1&&b2<=b1*1.02&&Xm.c[i]>m20[i])add(i,"B22","30분봉 20선 바닥 "+fmt(b1)+" · "+fmt(b2),13);}
+    if(lo.length>1&&lo[lo.length-1]+pv.w===i){var k1=lo[lo.length-2],k2=lo[lo.length-1],b1=m20[k1],b2=m20[k2];
+      if(A20[di]>A60[di]&&mid30(k1)&&mid30(k2)&&within(b2,b1,0.03)&&Xm.c[i]>m20[i])add(i,"B22","30분봉 20선 바닥 "+fmt(b1)+" · "+fmt(b2),13);}
     var pc=String(Xm.bars[i-1].t).slice(0,10)===d?Xm.c[i-1]:Xm.o[i];
     if(pc>=A5[di]&&Xm.c[i]<A5[di]&&++cuts===2)add(i,"S5-8","일봉 5일선 "+fmt(A5[di])+" 두 번째 이탈",1);
   }
@@ -1404,7 +1502,68 @@ function status(X,ev9){
   N(A20,A60,1,P[1],P[2],5);N(A60,A240,3,P[2],P[P.length-1],8);W();LT(A20,A60,"",P[2],200,60);LT(A60,A240,P[2]+"선 ",P[P.length-1],600,180);J();
   var O={wait:0,fork:1,done:2};
   return out.sort(function(a,b){return O[a.state]-O[b.state]||(a.gap==null?99:Math.abs(a.gap))-(b.gap==null?99:Math.abs(b.gap));});}
-return {intra:intra,status:status,CAT:CAT,BYID:BYID,build:build,detect:detect,trend:trend,autoBox:autoBox,stage:stage,weinstein:weinstein,sma:sma,fmt:fmt,k9:k9,run333:run333,events333:events333,K9_NAMES:K9_NAMES,K333_PCT:K333_PCT};
+/* (v1.2.0) 차트 흐름: 큰 선에서 작은 선 순서로 읽는다.
+   시장 → 월봉 → 60·240 → 20·60 → 5·20 순서(5TT·20BC·20턴) → 전고점·전저점 → 30분봉. d: 1 상승 · -1 하락 · 0 엇갈림/판정 보류 */
+function flow(o){
+  var X=o.D,i=X.n-1,c=X.c[i],m=X.m,R=[],a5=m[5],a20=m[20],a60=m[60],a240=m[240];
+  function dt(X,k){return String(X.bars[k].t).slice(2,10).replace(/-/g,".");}
+  function row(k,d,t,w){R.push({k:k,d:d,t:t,w:w||""});return d;}
+  function lastTurn(a,d){for(var k=i;k>1;k--)if(d>0?up(a,k):down(a,k))return k;return -1;}
+  /* 시장 */
+  (o.mkt||[]).forEach(function(z){var Y=z.X,j=Y.n-1,s=Y.m[20],l=Y.m[5];if(s[j]==null||s[j-1]==null)return;
+    var d=Y.c[j]>s[j]&&s[j]>s[j-1]?1:(Y.c[j]<s[j]&&s[j]<s[j-1]?-1:0);row("시장 "+z.name,d,"지수는 5·20일선으로: 종가 20선 "+(Y.c[j]>=s[j]?"위":"아래")+" · 20선 "+(s[j]>s[j-1]?"상승":"하락"),"5선은 20선 "+(l[j]>=s[j]?"위":"아래"));});
+  /* 월봉 */
+  var dm=0,M=o.M;if(M&&M.m[6]&&M.n>13){var j=M.n-1,s6=M.m[6],n=0;for(var k=j-11;k<=j;k++)if(M.c[k]>M.c[k-1])n++;
+    dm=M.c[j]>=s6[j]&&s6[j]>s6[j-1]?1:(M.c[j]<s6[j]&&s6[j]<s6[j-1]?-1:0);var pn=n/12*100,ev="";
+    function psy(e){var u=0;for(var q=e-11;q<=e;q++)if(q>0&&M.c[q]>M.c[q-1])u++;return u/12*100;}
+    if(j>16){var hi=Math.max(psy(j-2),psy(j-3)),lo=Math.min(psy(j-2),psy(j-3),psy(j-4));
+      if(hi>=75&&bear(M,j)&&bear(M,j-1))ev=" · 75 과열 뒤 음봉 2개(매도 경고)";
+      else if(lo<=25&&bull(M,j)&&(bull(M,j-1)||(bull(M,j-2)&&M.c[j]>M.h[j-2])))ev=" · 25 침체 뒤 양봉 회복(바닥 탈출 신호)";}
+    row("월봉 대세",dm,"종가 6개월선 "+(M.c[j]>=s6[j]?"위":"아래")+" · 6개월선 "+(s6[j]>s6[j-1]?"상승":"하락")+" · 이번 달 "+(bull(M,j)?"양봉":"음봉")+(o.mOpen?"(마감 전)":""),"12개월 중 상승 "+n+"개월(투자심리도 "+pn.toFixed(0)+(pn>=75?" 과열":(pn<=25?" 침체":""))+")"+ev);}
+  else row("월봉 대세",0,"데이터 부족");
+  /* 60·240: 큰 파동 S·M·L */
+  var dL=0;if(a240[i]!=null&&a240[i-20]!=null&&a60[i]!=null){var u240=a240[i]>a240[i-5],wv="";
+    if(a60[i]<a240[i]){var g=xBack(a60,a240,i,-1,500);wv="M파동 구간: 60선이 240선 아래"+(g>0?"("+dt(X,g)+"부터)":"")+", 반등하면 240선이 저항";
+      if(g>0&&c<minOf(X.l,Math.max(0,g-60),g)&&c<a240[i]*0.8)wv="L파동 구간: 저점 붕괴 + 240선과 이격 "+((c/a240[i]-1)*100).toFixed(0)+"%, 기간·가격조정이 모두 필요";}
+    else if(a5[i]<a240[i])wv="S파동 구간: 5선이 240선 아래, 반등하면 60선이 저항";
+    dL=c>=a240[i]&&a60[i]>a240[i]?1:(c<a240[i]&&a60[i]<a240[i]?-1:0);
+    row("큰 흐름 60·240",dL,"종가 240선 "+(c>=a240[i]?"위":"아래")+" · 60선 "+(a60[i]>a240[i]?">":"<")+" 240선 · 240선 "+(u240?"상승":"하락"),wv||(u240?"정상 상승 구조":"240선이 아직 내려오는 중이라 회복 확인이 필요"));}
+  else row("큰 흐름 60·240",0,"240선 데이터 부족");
+  /* 20·60: 골드 등급 */
+  var dMid=0;if(a60[i]!=null&&a60[i-5]!=null){var on=a20[i]>a60[i],q=on?gcGrade(X,i,500):null,w="";
+    dMid=on&&a60[i]>a60[i-5]?1:(!on&&a60[i]<a60[i-5]?-1:0);
+    if(on&&q){var hid=false;for(k=q.g+10;k<=i;k++)if(D["B01"](X,k)){hid=true;break;}
+      w=q.grade==="첫"?"골든크로스 "+dt(X,q.g)+"(비교할 앞 GC 없음)":q.grade+"골드: 이번 20선 바닥 "+fmt(q.m1)+(q.m1>=q.m0?" ≥ ":" < ")+"앞 바닥 "+fmt(q.m0)+" (GC "+dt(X,q.g)+")"+(q.grade==="가"?", 바닥이 낮아 속임수에 주의":"");
+      if(hid)w+=" → 데드 없이 다시 돌아선 히든 골드";}
+    else if(!on){var dd=xBack(a20,a60,i,-1,500);w=(dd>0?"데드크로스 "+dt(X,dd)+" 이후 ":"")+"역배열, 반등은 60선 "+fmt(a60[i])+" 저항부터 확인";}
+    row("중간 흐름 20·60",dMid,(on?"정배열(20>60)":"역배열(20<60)")+" · 60선 "+(a60[i]>a60[i-5]?"상승":"하락"),w);}
+  /* 5TT → 20BC → 20턴 */
+  var d20=a20[i]>a20[i-1]?1:-1,ds=0;if(a60[i]!=null){var t0=Math.max(lastTurn(a20,d20),0),pv=(d20>0?hi5(X,i,null):lo5(X,i,null)).filter(function(k){return k>=t0-3;}),n5=pv.length,tt=false;
+    if(n5>1){var x=a5[pv[n5-2]],y=a5[pv[n5-1]];tt=d20>0?y<=x*1.01:y>=x*0.99;}
+    var bc=d20>0?bTop(X,i)<a20[i]:bBot(X,i)>a20[i],cr=d20>0?c<a20[i]:c>a20[i],rev=d20>0?"하락":"상승";
+    ds=cr?0:d20;
+    R.push({k:"작은 흐름 5·20",d:ds,t:"20선 "+(d20>0?"상승":"하락")+" 중("+(t0?dt(X,t0)+"부터":"기간 전체")+") · 종가 20선 "+(c>=a20[i]?"위":"아래"),
+      w:rev+" 전환 순서",steps:[[tt?1:0,"5TT: 5선 "+(d20>0?"고점이 두 번, 더 높아지지 못함":"저점이 두 번, 더 낮아지지 않음")],[bc?1:0,"20BC: 봉 몸통이 20선 "+(d20>0?"아래":"위")+"로"+(cr&&!bc?" (종가는 통과, 몸통은 걸침)":"")],[0,"20턴: 20선 자체가 "+(d20>0?"하락":"상승")+" 전환"]]});}
+  /* 전고점·전저점 */
+  var dp=0,H=confirmed(X.ph,i,5,250),L=confirmed(X.pl,i,5,250);if(H.length&&L.length){var U=o.lv||{},hv=U.h!=null?U.h:X.h[H[H.length-1]],lv=U.l!=null?U.l:X.l[L[L.length-1]],fx=(U.h!=null||U.l!=null)?"직접 고정한 기준":"자동(확정 봉우리·바닥)";
+    dp=c>hv?1:(c<lv?-1:0);var h2=H.length>1?X.h[H[H.length-2]]:null,l2=L.length>1?X.l[L[L.length-2]]:null,st="";
+    if(h2!=null&&l2!=null){var hh=X.h[H[H.length-1]]>h2,hl=X.l[L[L.length-1]]>l2;st=hh&&hl?"고점·저점이 함께 높아지는 중":(!hh&&!hl?"고점·저점이 함께 낮아지는 중":(hl?"고점은 낮고 저점은 높은 수렴":"고점은 높고 저점은 낮은 확산"));}
+    row("전고점·전저점",dp,c>hv?"전고점 "+fmt(hv)+" 돌파 상태, 되돌림에서 그 위를 지켜야 지지로 바뀜":(c<lv?"전저점 "+fmt(lv)+" 이탈 = 가격조정, 반등이 그 아래에서 막히면 저항으로 바뀜":"전고점 "+fmt(hv)+" ~ 전저점 "+fmt(lv)+" 사이, 저점을 지키는 동안은 기간조정"),st+(st?" · ":"")+fx);}
+  /* 30분봉 */
+  var d3=0,T=o.I;if(T&&T.m[60]&&T.m[60][T.n-1]!=null){j=T.n-1;var x2=T.m[20],x6=T.m[60];d3=x2[j]>x6[j]&&x2[j]>x2[j-3]?1:(x2[j]<x6[j]&&x2[j]<x2[j-3]?-1:0);
+    row("30분봉 자리",d3,"30-20선 "+(x2[j]>x6[j]?">":"<")+" 30-60선 · 20선 "+(x2[j]>x2[j-3]?"상승":"하락"),"30-60선은 일봉 5일선, 30-240선은 일봉 20일선과 비슷한 길이(대략)");}
+  /* 조정 깊이 */
+  var z="";if(a240[i]!=null){var lo=Math.min(m[120][i],a240[i]),hi=Math.max(m[120][i],a240[i]);z=c>=a20[i]?"20선 위, 조정 얕음":(c>=a60[i]?"20선 아래 · 60선 위":(c>=hi?"60선 아래 · 120선·240선 위":(c>=lo?"120~240선 사이(마틴 구간)":"모든 장기선 아래")));}
+  /* 종합: 큰 흐름(월봉·60/240·20/60)과 작은 흐름(5/20·전고저·30분) */
+  var bs=dm+dL+dMid,ss=ds+dp+d3,big=(dm*dL<0)?0:(bs>=2?1:(bs<=-2?-1:0)),sm=ss>=1?1:(ss<=-1?-1:0),head,say;
+  var forced=a60[i]!=null&&c<a5[i]&&c<a20[i]&&c<a60[i]&&dp<0;
+  if(big>0&&sm>0){head="큰 흐름 상승 · 작은 흐름 상승";say="두 방향이 같습니다. 이때 나온 매수 패턴을 먼저 봅니다.";}
+  else if(big>0&&sm<=0){head="큰 흐름 상승 · 작은 흐름 "+(sm<0?"하락":"쉬는 중");say="상승 속 조정입니다. 전저점을 지키면 기간조정, 깨면 가격조정으로 바꿔 읽습니다. 20선 회복이나 첫 눌림 재상승이 확인될 때까지 기다립니다.";}
+  else if(big<0&&sm>0){head="큰 흐름 하락 · 작은 흐름 상승";say="하락 속 반등입니다. 60선·240선 저항을 넘고 되돌림에서 지키기 전에는 추세 전환으로 보지 않습니다.";}
+  else if(big<0){head="큰 흐름 하락 · 작은 흐름 "+(sm<0?"하락":"쉬는 중");say="매수 패턴이 나와도 먼저 바닥 확인이 필요합니다. 반등은 줄이는 자리로 봅니다.";}
+  else {head="큰 흐름 엇갈림";say="월봉·60/240·20/60의 방향이 서로 다릅니다. 방향이 맞을 때까지 판단을 보류합니다.";}
+  return {rows:R,head:head,say:say,big:big,small:sm,depth:z,forced:forced?"종가가 5·20·60선 모두 아래이고 전저점도 이탈했습니다. 강의에서 「강제매매신호」로 부르는 매도 자리입니다.":""};}
+return {flow:flow,intra:intra,status:status,CAT:CAT,BYID:BYID,build:build,detect:detect,trend:trend,autoBox:autoBox,stage:stage,weinstein:weinstein,sma:sma,fmt:fmt,k9:k9,run333:run333,events333:events333,K9_NAMES:K9_NAMES,K333_PCT:K333_PCT};
 })();
 if(typeof module!=="undefined")module.exports=KJC;
 
@@ -2336,7 +2495,7 @@ if(window.matchMedia){var mq=window.matchMedia("(prefers-color-scheme: dark)");
 
 /* ---- KJC 기법 엔진 연결 ---- */
 var KEY_IDS={"S1-1":1,"S1-2":1,"S1-4":1,"S1-6":1,"S2-1":1,"S2-6":1,"S2-7":1,"S3-3":1,"S3-4":1,"S5-1":1,"S5-7":1,"S5-11":1,"S5-12":1,"S5-5":1,"S5-10":1,
-  "B01":1,"B06":1,"B09":1,"B10":1,"B14":1,"B19":1,"B23":1,"B24":1,"B25":1,"B31":1,"B32":1,"B33":1,"T1":1,"T5":1,"T6":1,"RV1":1,"T8":1,"RV2":1,"E2":1,"E3":1};
+  "B01":1,"B06":1,"B09":1,"B10":1,"B14":1,"B19":1,"B23":1,"B24":1,"B25":1,"B31":1,"B32":1,"B33":1,"T1":1,"T2":1,"T3":1,"T4":1,"T5":1,"T6":1,"RV1":1,"T8":1,"RV2":1,"E2":1,"E3":1};
 var STAGE_NAME={1:"1단계 · 바닥 다지기",2:"2단계 · 상승 추세",3:"3단계 · 천장권 횡보",4:"4단계 · 하락 추세"};
 var kjcTab="trend",benchTried={};
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];});}
@@ -2496,7 +2655,7 @@ function paintK9Panel(){
     h+='<div class="k9now"><div class="k9bar">'+[1,2,3].map(function(k){return '<span class="'+(p.pos>=k?"on":"")+'">'+(k<3?"30%":"40%")+'</span>';}).join("")+'</div>'+
       '<div><b>현재 '+K333_LBL[p.pos]+'</b>'+(p.block?' · <span class="d-warn">정리 후 재진입 보류</span>':'')+'</div>'+
       (prov?'<div class="k9pv">'+op+' 신호입니다. 종가가 확정되어야 인정됩니다 (직전 확정 '+K333_LBL[lt.from]+')</div>':'')+
-      (lt?'<div class="hint">마지막: '+esc(lt.t)+' '+(lt.side==="buy"?"매수 ":"매도 ")+lt.pct+'% · '+esc(lt.why.map(function(e){return e.name;}).join(", "))+'</div>':'<div class="hint">기간 안 매매 신호 없음</div>')+
+      (lt?'<div class="hint">마지막: '+esc(lt.t)+' '+(lt.side==="buy"?"매수 ":"매도 ")+lt.pct+'% · '+esc(lt.why.map(function(e){return e.name;}).join(", "))+(tf==="D"?' · <b>'+flowFit(lt.side)+'</b>':'')+'</div>':'<div class="hint">기간 안 매매 신호 없음</div>')+
       '<div class="hint">다음 '+(p.pos<3?(p.block?"매수: 전고점 돌파(완성형) 또는 추세 회복(종가 "+render.K.X.P[1]+"선 위·"+render.K.X.P[1]+"선>"+render.K.X.P[2]+"선) 뒤 재진입":(p.pos===0?"매수 30%: "+(b333==="9"?"9기법":"9기법·33혁명")+" 매수 신호":(p.pos===1?"매수 30%: 종가 "+render.K.X.P[1]+"선 위 + 매수 신호":"매수 40%: 종가 "+render.K.X.P[1]+"선 위 + 전고점 돌파(완성형)"))):'')+(p.pos>0&&p.pos<3?' · ':'')+
       (p.pos>0?(b333==="9"?"매도: 9기법 매도 신호 1/3, 완성형 하방 2/3":"매도: 캔들·이평 신호 1/3, 완성형 하방 2/3, 확정형 전량"):"")+'</div></div>';
     h+=flowHtml(R.st);
@@ -2556,7 +2715,29 @@ function catTable(groups){
   });
   return '<div class="ktwrap"><table class="kt cat"><thead><tr><th>No</th><th>패턴 · 교재 조건 · 계산 규칙</th><th>마지막 발생 (일봉)</th><th>상태</th></tr></thead><tbody>'+rows.join("")+'</tbody></table></div>';
 }
+/* (v1.2.0) 차트 흐름: 항상 일봉·월봉·30분봉을 함께 읽으므로 화면의 봉을 바꿔도 결과가 같다 */
+function flowNow(){
+  var K=render.K;if(!K||!K.Xd||K.Xd.n<25)return null;
+  var mk=["SPY","QQQ"].filter(function(b){return b!==active&&store[b]&&store[b].rows&&store[b].rows.length>60;}).map(function(b){return b;});if(K.fl&&K.flN===mk.length)return K.fl;K.flN=mk.length;
+  mk=mk.map(function(b){return {name:b,X:KJC.build(store[b].rows.slice(-80),{periods:[5,20]})};});
+  var L=levels[active+"|D"]||{},f=KJC.flow({D:K.Xd,M:K.Xm,I:K.Xi,mkt:mk,mOpen:!!barOpen(active,"M"),lv:{h:L.h,l:L.l}});K.fl=f;return f;}
+/* 신호의 방향이 큰 흐름과 맞는가 */
+function flowFit(side){var f=flowNow();if(!f)return "";
+  if(side==="buy")return f.big<0?"큰 흐름과 반대, 보류":(f.big===0?"큰 흐름 엇갈림, 확인 필요":"큰 흐름과 같은 방향");
+  return f.big>0?"상승 속 조정 신호, 일부 비중":(f.big<0?"큰 흐름과 같은 방향":"큰 흐름 엇갈림");}
+var flowFold=lsGet("kjc.flowFold",false);
+function paintFlow(){
+  var host=$("flowBox");if(!host)return;var f=null;try{f=flowNow();}catch(e){}
+  if(!f){host.innerHTML="";return;}
+  function cl(d){return d>0?"u":(d<0?"d":"");}function ar(d){return d>0?"▲":(d<0?"▼":"◆");}function wd(d){return d>0?"상승":(d<0?"하락":"엇갈림");}
+  host.innerHTML='<section class="flw'+(flowFold?" fold":"")+'" aria-label="차트 흐름"><h3>차트 흐름<button class="ghost" id="flowT" aria-expanded="'+!flowFold+'">'+(flowFold?"자세히":"간단히")+'</button></h3>'+
+    '<div class="fw-s"><div class="'+cl(f.big)+'">큰 흐름<b>'+ar(f.big)+" "+wd(f.big)+'</b></div><span>＋</span><div class="'+cl(f.small)+'">작은 흐름<b>'+ar(f.small)+" "+(f.small?wd(f.small):"쉬는 중")+'</b></div></div>'+
+    '<p>'+esc(f.say)+'</p>'+(f.forced?'<p class="fw-f">'+esc(f.forced)+'</p>':'')+(f.depth?'<p class="fw-w">지금 위치: '+esc(f.depth)+'</p>':'')+
+    '<ul>'+f.rows.map(function(x){return '<li class="'+cl(x.d)+'"><i>'+ar(x.d)+'</i><div><b>'+esc(x.k)+'</b><div>'+esc(x.t)+'</div>'+(x.w?'<div class="fw-w">'+esc(x.w)+'</div>':'')+
+      (x.steps||[]).map(function(z){return '<div class="st '+(z[0]?"y":"")+'"><i>'+(z[0]?"✓":"○")+'</i>'+esc(z[1])+'</div>';}).join("")+'</div></li>';}).join("")+'</ul></section>';
+  $("flowT").addEventListener("click",function(){flowFold=!flowFold;lsSet("kjc.flowFold",flowFold);paintFlow();});}
 function paintKjc(){
+  paintFlow();
   var host=$("kjcPanel");if(!host)return;
   document.querySelectorAll("[data-ktab]").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.ktab===kjcTab));});
   var K=render.K;
@@ -2605,7 +2786,7 @@ function splitRows(q){
     '<tr><td><b>532</b> (공격형)</td><td>50% · '+sh(.5)+'</td><td>30% · '+sh(.3)+'</td><td>20% · '+sh(.2)+'</td></tr>'+
     '<tr><td><b>334</b> (천기누설 기본값)</td><td>30% · '+sh(.3)+'</td><td>30% · '+sh(.3)+'</td><td>40% · '+sh(.4)+'</td></tr>'+
     '<tr><td><b>3단 매도 엔진</b></td><td>녹색캔들 30% · '+sh(.3)+'</td><td>바디 최소 50% · '+sh(.5)+'</td><td>신호등 나머지 전량</td></tr>'+
-    '<tr><td><b>텐베거 분할</b></td><td colspan="3">캔들매도신호 기본 1/3 ('+sh(1/3)+') · 선택 1/2 ('+sh(.5)+') / 이평선매도신호 기본 1/2 ('+sh(.5)+') · 선택 2/3 ('+sh(2/3)+')</td></tr>'+
+    '<tr><td><b>텐베거 분할</b></td><td colspan="3">캔들매도신호 기본 1/3 ('+sh(1/3)+') · 선택 1/2 ('+sh(.5)+') / 이평선매도신호 기본 1/2 ('+sh(.5)+') · 선택 2/3 ('+sh(2/3)+') · 두 신호의 비율을 서로 더하지 않습니다</td></tr>'+
     '</tbody></table>';
 }
 function paintStage(K){
@@ -2620,7 +2801,7 @@ function paintStage(K){
   out.push(card(S.volX==null?"na":(S.volX>=2?"ok":""),"오늘 거래량",S.volX==null?"—":S.volX.toFixed(1)+"배","50일 평균 대비 · 돌파 신뢰 기준 2배"));
   /* 지금 적용할 분할 비중 */
   var rec=(K.evd||[]).filter(function(e){return e.i>=i-4&&e.side==="sell";});
-  var candle=rec.filter(function(e){return /^S1-|^S4-|^TS1/.test(e.id);}),ma=rec.filter(function(e){return /^S2-|^S3-3|^S5-11|^TS2|^S5-1$|^S5-12/.test(e.id);});
+  var candle=rec.filter(function(e){return /^S1-|^S4-/.test(e.id);}),ma=rec.filter(function(e){return /^S2-|^S3-3|^S5-11|^TS[12]|^S5-1$|^S5-12/.test(e.id);});
   var act=[];
   if(S.state==="fail")act.push("박스 하단 이탈 → <b>전량 손절</b>");
   if(K.tr.engine.stage===3)act.push("신호등(20선 꺾임) → <b>나머지 전량</b>");
@@ -2633,7 +2814,7 @@ function paintStage(K){
   var mb=manualBox(Xd.n),q=parseFloat(lsGet("kjc.qty",0))||0;
   return '<div class="cards">'+out.join("")+'</div>'+
     '<div class="boxin"><span class="lbl">박스 직접 입력</span> 상단 <input type="number" step="0.01" id="bxT" class="lvin" value="'+(mb?mb.top:"")+'" placeholder="'+(b&&b.auto?b.top.toFixed(2):"")+'"> 하단 <input type="number" step="0.01" id="bxB" class="lvin" value="'+(mb?mb.bot:"")+'" placeholder="'+(b&&b.auto?b.bot.toFixed(2):"")+'"> <button id="bxSet" class="primary">적용</button> <button id="bxAuto" class="ghost">자동</button></div>'+
-    '<div class="note"><b>지금 적용할 행동 (일봉 · 최근 5봉)</b><br>'+(act.length?act.join("<br>"):"해당 신호 없음 — 원칙대로 보유·대기")+'</div>'+
+    '<div class="note"><b>지금 적용할 행동 (일봉 · 최근 5봉)</b><br>'+(act.length?act.join("<br>")+(act.length>1?"<br><span class='hint'>여러 줄이 나와도 비중을 더하지 않습니다. 먼저 나온 신호에서 줄이고, 다음 신호는 남은 수량에 적용합니다.</span>":""):"해당 신호 없음 — 원칙대로 보유·대기")+'</div>'+
     '<div class="boxin"><span class="lbl">보유 수량</span> <input type="number" id="qty" class="lvin" value="'+(q||"")+'" placeholder="예: 100"> 주 <span class="hint">분할 수량을 계산합니다</span></div>'+splitRows(q)+
     '<ol class="check" style="margin-top:14px">'+
     '<li><div class="qa"><div class="q">박스 상단 돌파</div><div class="a">매수(보유 중이면 기존 비중 대비 +30%) · 돌파한 가격 = 스탑라인, 그 가격에 예약 매도</div></div><span class="pill ok">기법 ①</span></li>'+
@@ -2668,7 +2849,8 @@ function scanRow(tk,s){
   var ev9=KJC.k9(X),p9=KJC.run333(X,b333==="9"?ev9:KJC.events333(X,ev9,ev,KEY_IDS)),l9=ev9[ev9.length-1],w9=KJC.status(X,ev9).filter(function(x){return x.state==="wait"&&x.gap!=null&&x.by==="종가";})[0];
   var i=X.n-1,m=X.m,arr="확인 필요";
   if(m[240][i]!=null){var v=[m[5][i],m[20][i],m[60][i],m[120][i],m[240][i]],a=true,d=true;for(var k=1;k<5;k++){if(!(v[k-1]>v[k]))a=false;if(!(v[k-1]<v[k]))d=false;}arr=a?"정배열":(d?"역배열":"혼조");}
-  return {t:tk,c:X.c[i],chg:X.n>1?(X.c[i]/X.c[i-1]-1)*100:null,date:X.bars[i].t,map:tr.map,arr:arr,
+  var f=KJC.flow({D:X,M:KJC.build(aggregate(s.rows,"M"),{periods:[6,12,24,72],monthly:true}),lv:{h:(levels[tk+"|D"]||{}).h,l:(levels[tk+"|D"]||{}).l}});
+  return {t:tk,fl:[f.big,f.small],c:X.c[i],chg:X.n>1?(X.c[i]/X.c[i-1]-1)*100:null,date:X.bars[i].t,map:tr.map,arr:arr,
     buy:tr.buy.map(function(e){return e.id+" "+e.name;}),sell:tr.sell.map(function(e){return e.id+" "+e.name;}),
     k9:l9?{s:l9.side,n:l9.name,a:X.n-1-l9.i}:null,w9:w9?{s:w9.side,n:w9.name,p:w9.need,g:w9.gap}:null,pct:p9.pct,open:barOpen(tk,"D"),
     eng:tr.engine.stage,stage:S.state,stageText:S.text};
@@ -2677,8 +2859,8 @@ function paintScan(res){
   var host=$("scanOut");if(!res||!res.rows||!res.rows.length){host.innerHTML="";return;}
   var rows=res.rows.slice().sort(function(a,b){return (b.buy.length-b.sell.length)-(a.buy.length-a.sell.length)||a.t.localeCompare(b.t);});
   var ENG={3:"신호등",2:"바디",0:"미도달","-1":"하락 중"},ST={break:"상단 돌파",fail:"하단 이탈",near:"하단 근접",inside:"박스 안",none:"박스 없음","relay-hold":"돌파 후 보유","relay-sell":"분할 매도"};
-  host.innerHTML='<p class="hint">스캔 시각 '+esc(res.at)+' · 일봉 · 최근 5봉 신호 · 매수 우세 순'+(rows.some(function(r){return r.open;})?' · <b>장 마감 전 값이라 신호가 바뀔 수 있습니다</b>':'')+'</p><div class="ktwrap"><table class="kt scan"><thead><tr><th>티커</th><th>종가</th><th>주가지도</th><th>배열</th><th>9가지 기법 (마지막)</th><th>다음 확인 가격</th><th>3:3:3</th><th>최근 매수</th><th>최근 매도</th><th>3단 엔진</th><th>Stage Box</th></tr></thead><tbody>'+
-    rows.map(function(r){return '<tr><td><button class="ghost tkbtn" data-scan="'+esc(r.t)+'">'+esc(r.t)+'</button><div class="hint">'+esc(r.date)+'</div></td><td>'+fmt(r.c)+'<div class="'+(r.chg>=0?"up":"dn")+'">'+pct(r.chg)+'</div></td><td>'+esc(r.map)+'</td><td>'+esc(r.arr)+'</td><td class="'+(r.k9?(r.k9.s==="buy"?"buyc":"sellc"):"")+'">'+(r.k9?(r.k9.s==="buy"?"▲ ":"▼ ")+esc(r.k9.n)+'<div class="hint">'+r.k9.a+'봉 전</div>':"—")+'</td><td>'+(r.w9?esc(r.w9.n)+'<div class="hint">'+fmt(r.w9.p)+' ('+(r.w9.g>=0?"+":"")+r.w9.g.toFixed(1)+'%)</div>':"—")+'</td><td>'+(r.pct!=null?r.pct+"%":"—")+'</td><td class="buyc">'+esc(r.buy.join(" · ")||"—")+'</td><td class="sellc">'+esc(r.sell.join(" · ")||"—")+'</td><td>'+esc(ENG[r.eng]||"—")+'</td><td title="'+esc(r.stageText)+'">'+esc(ST[r.stage]||"—")+'</td></tr>';}).join("")+'</tbody></table></div>';
+  host.innerHTML='<p class="hint">스캔 시각 '+esc(res.at)+' · 일봉 · 최근 5봉 신호 · 매수 우세 순 · 흐름은 30분봉을 뺀 값'+(rows.some(function(r){return r.open;})?' · <b>장 마감 전 값이라 신호가 바뀔 수 있습니다</b>':'')+'</p><div class="ktwrap"><table class="kt scan"><thead><tr><th>티커</th><th>종가</th><th>흐름 (큰·작은)</th><th>주가지도</th><th>배열</th><th>9가지 기법 (마지막)</th><th>다음 확인 가격</th><th>3:3:3</th><th>최근 매수</th><th>최근 매도</th><th>3단 엔진</th><th>Stage Box</th></tr></thead><tbody>'+
+    rows.map(function(r){return '<tr><td><button class="ghost tkbtn" data-scan="'+esc(r.t)+'">'+esc(r.t)+'</button><div class="hint">'+esc(r.date)+'</div></td><td>'+fmt(r.c)+'<div class="'+(r.chg>=0?"up":"dn")+'">'+pct(r.chg)+'</div></td><td>'+(r.fl?r.fl.map(function(d){return d>0?'▲':(d<0?'▼':'◆');}).join(' '):'—')+(r.fl&&r.fl[0]&&r.fl[0]===r.fl[1]?'<div class="hint">방향 일치</div>':'')+'</td><td>'+esc(r.map)+'</td><td>'+esc(r.arr)+'</td><td class="'+(r.k9?(r.k9.s==="buy"?"buyc":"sellc"):"")+'">'+(r.k9?(r.k9.s==="buy"?"▲ ":"▼ ")+esc(r.k9.n)+'<div class="hint">'+r.k9.a+'봉 전</div>':"—")+'</td><td>'+(r.w9?esc(r.w9.n)+'<div class="hint">'+fmt(r.w9.p)+' ('+(r.w9.g>=0?"+":"")+r.w9.g.toFixed(1)+'%)</div>':"—")+'</td><td>'+(r.pct!=null?r.pct+"%":"—")+'</td><td class="buyc">'+esc(r.buy.join(" · ")||"—")+'</td><td class="sellc">'+esc(r.sell.join(" · ")||"—")+'</td><td>'+esc(ENG[r.eng]||"—")+'</td><td title="'+esc(r.stageText)+'">'+esc(ST[r.stage]||"—")+'</td></tr>';}).join("")+'</tbody></table></div>';
   host.querySelectorAll("[data-scan]").forEach(function(b){b.addEventListener("click",function(){selectTicker(b.dataset.scan);$("cv").scrollIntoView({behavior:"smooth",block:"center"});});});
 }
 function scanAll(){
@@ -2726,15 +2908,9 @@ function goPage(p){mPage=p;mView=p==="chart"?"chart":mView;applyPage();
 function curDaily(){var s=active&&store[active];return s&&s.rows&&s.rows.length?s.rows:null;}
 function verdictLabel(K){
   if(!K||!K.tr)return {t:"분석 대기",c:"na"};
-  var tr=K.tr,S=K.S||{},e=tr.engine.stage,i=K.Xd.n-1,m=K.Xd.m;
-  var arr=(m[5][i]>m[20][i]&&m[20][i]>m[60][i]&&m[60][i]>(m[240][i]||0));
-  if(S.state==="break")return {t:"박스돌파형",c:"ok"};
-  if(S.state==="fail"&&!tr.over240)return {t:"하락지속형",c:"crit"};
-  if(tr.over240&&arr&&e===0)return {t:"상승추세형",c:"ok"};
-  if(tr.over240&&(e===2||e===3))return {t:"고점경계형",c:"warn"};
-  if(!tr.over240&&(e===-1||e===3))return {t:"하락지속형",c:"crit"};
-  if(tr.buy.length&&!tr.sell.length)return {t:"반등시도형",c:"ok"};
-  if(S.state==="near")return {t:"바닥확인형",c:"warn"};
+  var f=flowNow();if(!f)return {t:"분석 대기",c:"na"};   /* (v1.2.0) 「차트 흐름」과 같은 기준 */
+  if(f.big>0)return f.small>0?{t:"상승추세형",c:"ok"}:{t:"상승 속 조정",c:"warn"};
+  if(f.big<0)return f.small>0?{t:"하락 속 반등",c:"warn"}:{t:"하락지속형",c:"crit"};
   return {t:"혼조관망형",c:"na"};
 }
 function strategyItems(K){
@@ -2748,9 +2924,11 @@ function strategyItems(K){
   if(S){var sk={break:"ok","relay-hold":"ok","relay-sell":"warn",fail:"crit",near:"warn",inside:"na",none:"na"}[S.state]||"na";
     out.push({k:"박스",c:sk,t:S.text});}
   var last=(K.evd||[]).slice(-1)[0];
-  if(last)out.push({k:"신호",c:last.side==="buy"?"ok":"crit",t:(last.side==="buy"?"▲ ":"▼ ")+last.name+" ("+last.t.slice(5).replace("-","/")+")"});
-  var pv=typeof passVerdict==="function"?passVerdict():null;
-  out.unshift({k:"대응",c:pv&&pv.pass?"ok":"crit",t:(S&&S.state==="fail")?"원칙상 손절 구간 — 신규 매수 금지":(e.stage===0&&tr.over240)?"보유 유지 · 눌림목에서 분할 매수 검토":(e.stage===3||e.stage===2)?"분할 매도로 비중 축소":(!tr.over240?"관망 · 240일선 회복 확인 전 매수 보류":"관망 · 신호 확인 후 대응")});
+  if(last)out.push({k:"신호",c:last.side==="buy"?"ok":"crit",t:(last.side==="buy"?"▲ ":"▼ ")+last.name+" ("+last.t.slice(5).replace("-","/")+") · "+flowFit(last.side)});
+  var f=flowNow();
+  if(f)out.unshift({k:"대응",c:f.big>0?(f.small>0?"ok":"warn"):"crit",t:f.forced?"종가가 5·20·60선 모두 아래 + 전저점 이탈: 강의의 「강제매매신호」 자리":
+    (S&&S.state==="fail")?"Stage Box 하단 이탈: 손절 원칙 구간, 신규 매수 금지":
+    e.stage===3?"20일선이 막 꺾인 매도 3단: 남은 물량 정리":e.stage===2?"20일선 매도 2단: 최소 절반 축소":f.say});
   return out;
 }
 function paintMTop(){
@@ -2819,7 +2997,7 @@ function coreHtml(K){
       '<p class="sub">'+(reach===0?(es===-1?"20일선이 이미 하락 중입니다. 반등은 매도 기회로 봅니다.":"매도 단계에 닿지 않았습니다. 20일선 상승 유지."):
         (reach===1?"녹색캔들 출현 ("+ga+"봉 전 · 근사 판정). 30% 매도를 검토합니다.":esc(K.tr.engine.text)))+'</p>';
     var pv=passVerdict();
-    if(pv)head+='<h4>매수 조건 <b class="'+(pv.pass?"ok":(pv.ok>=3?"warn":"crit"))+'">'+pv.ok+' / 5'+(pv.pass?" · 충족":"")+'</b></h4><ul class="chk">'+
+    if(pv)head+='<h4>기본 위치 점검 <b class="'+(pv.pass?"ok":(pv.ok>=3?"warn":"crit"))+'">'+pv.ok+' / 5'+(pv.pass?(flowNow()&&flowNow().big>0?" · 충족":" · 충족, 큰 흐름은 확인 필요"):"")+'</b></h4><ul class="chk">'+
       pv.why.map(function(w){var y=w.charAt(0)==="○";return '<li class="'+(y?"y":"n")+'"><i>'+(y?"✓":"✕")+'</i>'+esc(w.slice(2))+'</li>';}).join("")+'</ul>';
     head+='<h4>참고 지표</h4>';}
   else head='<h3>핵심 지표</h3>';
@@ -3437,6 +3615,33 @@ body .mctl .mind{display:flex!important;flex-wrap:wrap;overflow-x:visible}
   .rtl{font-size:11.5px;gap:0 8px;padding:0 8px;margin:0 0 6px}.rtl .rx{display:none}}
 </style>
 <style id="deskCss">
+/* 9가지 기법 표: 휴대폰에서도 같은 모양 (v1.2.0) */
+.k9p{background:var(--surface);border:1px solid var(--rule-soft);border-radius:10px;box-shadow:var(--shadow);padding:12px 14px;margin-top:12px;font-size:12px}
+.k9p h3{margin:0 0 6px;font-size:14px;font-weight:700}
+.k9p .k9now{border:1px solid var(--rule-soft);border-radius:8px;padding:8px 10px;margin:0 0 8px;line-height:1.55;background:var(--panel)}
+.k9p .k9bar{display:flex;gap:3px;margin:0 0 5px}
+.k9p .k9bar span{flex:1;text-align:center;font-size:10.5px;font-weight:700;padding:2px 0;border-radius:4px;background:var(--rule-soft);color:var(--muted)}
+.k9p .k9bar span.on{background:#0B7A3B;color:#fff}
+.k9p table.k9t{width:100%;min-width:0!important;border-collapse:collapse;font-size:11px;table-layout:fixed}
+.k9p table.k9t th{letter-spacing:0;text-transform:none;font-family:inherit}
+.k9p table.k9t td,.k9p table.k9t th{white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere}
+.k9p table.k9t th:first-child{width:18px}
+.k9p table.k9t.tfs th:first-child{width:34px}
+.k9p table.k9t th,.k9p table.k9t td{border-bottom:1px solid var(--rule-soft);padding:4px 3px!important;vertical-align:top;text-align:left}
+.k9p table.k9t th{font-size:11px;color:var(--muted);font-weight:600}
+.k9p td.k9b{color:#0B7A3B;font-weight:600}.k9p td.k9s{color:#C0392B;font-weight:600}.k9p td.k9w{color:var(--ink-2)}
+.k9p tr.na td{color:var(--muted);font-size:11px}
+.k9p .hint{font-weight:400}
+.k9p .k9sw{display:flex;gap:4px;margin:0 0 8px}.k9p .k9sw button{flex:1;padding:5px 0;font-size:11.5px;font-weight:600;border-radius:7px}
+.k9p .k9sw button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.k9p .k9pv{background:var(--warn-wash);color:var(--warn);border-radius:6px;padding:4px 7px;margin:4px 0;font-weight:600}
+.k9p .fl{list-style:none;margin:0 0 4px;padding:0}
+.k9p .fl li{padding:7px 0;border-top:1px solid var(--rule-soft);line-height:1.5}.k9p .fl li:first-child{border-top:none}
+.k9p .fl .fl-h{display:flex;justify-content:space-between;gap:8px}.k9p .fl .fl-h b{font-size:12.5px}
+.k9p .fl .buy .fl-h b{color:#0B7A3B}.k9p .fl .sell .fl-h b{color:#C0392B}
+.k9p .fl .fl-h span{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}.k9p .fl .wait .fl-h span{color:var(--warn)}.k9p .fl .fork .fl-h span{color:var(--accent)}
+.k9p .fl div.n{color:var(--muted)}.k9p .fl i{font-style:normal;font-weight:700;display:inline-block;width:15px}.k9p .fl .y i{color:var(--ok)}
+.k9p .fl .fl-g{font-weight:600;padding-left:15px}
 /* ===== KJC Desktop 레이아웃 (가로 1100px 이상) ===== */
 #dSide{display:none}
 @media (min-width:1100px){
@@ -3485,32 +3690,6 @@ body .mctl .mind{display:flex!important;flex-wrap:wrap;overflow-x:visible}
   #dSide .d-foot .d-warn{color:var(--crit);font-weight:600}
 
   /* 기법 질문하기 */
-  .k9p{background:var(--surface);border:1px solid var(--rule-soft);border-radius:10px;box-shadow:var(--shadow);padding:12px 14px;margin-top:12px;font-size:12px}
-  .k9p h3{margin:0 0 6px;font-size:14px;font-weight:700}
-  .k9p .k9now{border:1px solid var(--rule-soft);border-radius:8px;padding:8px 10px;margin:0 0 8px;line-height:1.55;background:var(--panel)}
-  .k9p .k9bar{display:flex;gap:3px;margin:0 0 5px}
-  .k9p .k9bar span{flex:1;text-align:center;font-size:10.5px;font-weight:700;padding:2px 0;border-radius:4px;background:var(--rule-soft);color:var(--muted)}
-  .k9p .k9bar span.on{background:#0B7A3B;color:#fff}
-  .k9p table.k9t{width:100%;min-width:0!important;border-collapse:collapse;font-size:11px;table-layout:fixed}
-  .k9p table.k9t th{letter-spacing:0;text-transform:none;font-family:inherit}
-  .k9p table.k9t td,.k9p table.k9t th{white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere}
-  .k9p table.k9t th:first-child{width:18px}
-  .k9p table.k9t.tfs th:first-child{width:34px}
-  .k9p table.k9t th,.k9p table.k9t td{border-bottom:1px solid var(--rule-soft);padding:4px 3px!important;vertical-align:top;text-align:left}
-  .k9p table.k9t th{font-size:11px;color:var(--muted);font-weight:600}
-  .k9p td.k9b{color:#0B7A3B;font-weight:600}.k9p td.k9s{color:#C0392B;font-weight:600}.k9p td.k9w{color:var(--ink-2)}
-  .k9p tr.na td{color:var(--muted);font-size:11px}
-  .k9p .hint{font-weight:400}
-  .k9p .k9sw{display:flex;gap:4px;margin:0 0 8px}.k9p .k9sw button{flex:1;padding:5px 0;font-size:11.5px;font-weight:600;border-radius:7px}
-  .k9p .k9sw button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-  .k9p .k9pv{background:var(--warn-wash);color:var(--warn);border-radius:6px;padding:4px 7px;margin:4px 0;font-weight:600}
-  .k9p .fl{list-style:none;margin:0 0 4px;padding:0}
-  .k9p .fl li{padding:7px 0;border-top:1px solid var(--rule-soft);line-height:1.5}.k9p .fl li:first-child{border-top:none}
-  .k9p .fl .fl-h{display:flex;justify-content:space-between;gap:8px}.k9p .fl .fl-h b{font-size:12.5px}
-  .k9p .fl .buy .fl-h b{color:#0B7A3B}.k9p .fl .sell .fl-h b{color:#C0392B}
-  .k9p .fl .fl-h span{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}.k9p .fl .wait .fl-h span{color:var(--warn)}.k9p .fl .fork .fl-h span{color:var(--accent)}
-  .k9p .fl div.n{color:var(--muted)}.k9p .fl i{font-style:normal;font-weight:700;display:inline-block;width:15px}.k9p .fl .y i{color:var(--ok)}
-  .k9p .fl .fl-g{font-weight:600;padding-left:15px}
   body.desk .d-ask{background:var(--surface);border:1px solid var(--rule-soft);border-radius:10px;box-shadow:var(--shadow);padding:12px 14px;margin-top:12px}
   body.desk .d-ask h3{margin:0 0 6px;font-size:15px;font-weight:700}
   body.desk .d-ask .qs{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
