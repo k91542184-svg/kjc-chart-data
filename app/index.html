@@ -1508,13 +1508,13 @@ table.sig,table.cmp{font-size:11.5px}
     { name: '장원 차트 수집', url: function (tk) { return JW + 'data/daily/' + encodeURIComponent(IDX_JW[tk] || tk) + '.json?t=' + cacheKey(); }, parse: parseRows },
     { name: 'CNBC 1년', url: function (tk) { return 'https://ts-api.cnbc.com/harmony/app/charts/1Y.json?symbol=' + encodeURIComponent(IDX_CNBC[tk] || tk.replace(/-USD$/, '.CM=').replace(/-/g, '.')); }, parse: parseCnbc }
   ];
-  function fetchFrom(tk, i) {
-    if (i >= SOURCES.length) return Promise.reject(new Error('천기누설·장원 차트 수집 목록과 CNBC 어디에도 없는 종목입니다'));
+  function fetchFrom(tk, i, short) {
+    if (i >= SOURCES.length) return Promise.reject(short || new Error('천기누설·장원 차트 수집 목록과 CNBC 어디에도 없는 종목입니다')); // 상장한 지 얼마 안 된 종목은 '데이터가 너무 짧습니다'로 안내
     var src = SOURCES[i];
     return fetch(src.url(tk), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (j) { var p = src.parse(j); p.src = src.name; return p; })
-      .catch(function () { return fetchFrom(tk, i + 1); });
+      .catch(function (e) { return fetchFrom(tk, i + 1, short || (/너무 짧/.test(e && e.message) ? e : null)); });
   }
   // 미국 증시 휴장일·조기 폐장(13:00) — NYSE 규칙으로 계산 (임시 휴장은 포함하지 않음) (v1.4.4)
   var calCache = {};
