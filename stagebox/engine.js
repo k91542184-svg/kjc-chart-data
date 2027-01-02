@@ -8,7 +8,7 @@
   'use strict';
 
   // ---------------------------------------------------------------- KJC(김종철) 9가지 핵심 기법 · 3:3:3 비중 (v1.6.0)
-  // 아래 블록은 KJC 판독 차트 v1.2.0 (kjc-chart-data/kjc/index.html) 엔진에서 필요한 함수만 원문 그대로 옮긴 것. 그쪽 규칙이 바뀌면 이 블록도 다시 옮겨야 함
+  // 아래 블록은 KJC 판독 차트 v1.3.0 (kjc-chart-data/kjc/index.html) 엔진에서 필요한 함수만 원문 그대로 옮긴 것. 그쪽 규칙이 바뀌면 이 블록도 다시 옮겨야 함
   var KJC9 = (function () {
 /* KJC9 BEGIN */
 function sma(c,p){var o=new Array(c.length).fill(null),s=0;for(var i=0;i<c.length;i++){s+=c[i];if(i>=p)s-=c[i-p];if(i>=p-1)o[i]=s/p;}return o;}
@@ -72,9 +72,10 @@ function ltLegs(L,B,c,i,d,back,win){
   var s=Math.max(0,x1-win),ext=d>0?minOf(c,s,x1):maxOf(c,s,x1);
   return {x1:x1,g:g,x2:x2,ext:ext,hold:d>0?minOf(c,x1,x2)>ext:maxOf(c,x1,x2)<ext,lvl:d>0?maxOf(c,x1,g):minOf(c,x1,g)};}
 function k9(X){
-  if(X.n<2)return k9core(X,60,X.n,{});
-  var C=incGet('k',X,60);C.ev=C.ev.concat(k9core(X,Math.max(60,C.upto),X.n-1,C.st));incSet(C,X);
-  return C.ev.concat(k9core(X,Math.max(60,X.n-1),X.n,cloneSt(C.st)));
+  var f0=X.monthly?25:60;   /* (v1.3.0) 월봉은 24개월선이 생긴 때부터 (전에는 상장 5년 이후만) */
+  if(X.n<2)return k9core(X,f0,X.n,{});
+  var C=incGet('k',X,f0);C.ev=C.ev.concat(k9core(X,Math.max(f0,C.upto),X.n-1,C.st));incSet(C,X);
+  return C.ev.concat(k9core(X,Math.max(f0,X.n-1),X.n,cloneSt(C.st)));
 }
 function k9core(X,lo0,hi0,ST){
   function S(id){return ST[id]||(ST[id]={});}
@@ -103,6 +104,8 @@ function k9core(X,lo0,hi0,ST){
   }
   nPat(A20,A60,"20","20",5);nPat(A60,A240,"60","60",8);
   /* ② 60선 쌍바닥/쌍봉 — 쌍봉 완성 [원문·장원]: 60선 M자 뒤 20선이 전저점 이탈 / 쌍바닥은 거울쌍: 60선 W자(B2>B1) 뒤 20선이 전고점 돌파 */
+  /* (v1.3.0) 20선이 60선보다 먼저 움직이므로, 두 번째 바닥(봉우리)이 확정되기 전 8봉 안에 나온 돌파(이탈)도 확정일에 표시 (전에는 놓쳤음) */
+  function crossed(a,lv,from,i,d){for(var j=i;j>from;j--)if(d>0?(a[j]>lv&&a[j-1]<=lv):(a[j]<lv&&a[j-1]>=lv))return true;return false;}
   (function(){var q6=pv(A60,"60",8),q2=pv(A20,"20",5),doneB=S('dB'),doneS=S('dS');
     for(var i=lo0;i<hi0;i++){if(!ok(A20,i))continue;
       var Lw=confirmed(q6.lo,i,q6.w,160);
@@ -110,20 +113,22 @@ function k9core(X,lo0,hi0,ST){
         if(b2===i-q6.w&&A60[b2]>A60[b1]&&!doneB["w"+b2]){doneB["w"+b2]=1;add(i,2,"buy","A","60선 쌍바닥(W) 형성","두 번째 바닥 "+X.bars[b2].t+"이 첫 바닥보다 높음");}
         var Hs=confirmed(q2.hi,i,q2.w,null).filter(function(k){return k<b2;});
         if(A60[b2]>A60[b1]&&Hs.length&&!doneB[b2]){var hv=A20[Hs[Hs.length-1]];
-          if(A20[i]>hv&&A20[i-1]<=hv){doneB[b2]=1;add(i,2,"buy","C","60선 쌍바닥 완성","MA"+nm.a20+"이 전고점 "+fmt(hv)+" 돌파");}}}
+          if(A20[i]>hv&&crossed(A20,hv,i===b2+q6.w?b2:i-1,i,1)){doneB[b2]=1;add(i,2,"buy","C","60선 쌍바닥 완성","MA"+nm.a20+"이 전고점 "+fmt(hv)+" 돌파");}}}
       var Hh=confirmed(q6.hi,i,q6.w,160);
       if(Hh.length>=2){var t1=Hh[Hh.length-2],t2=Hh[Hh.length-1];
         if(t2===i-q6.w&&!doneS["m"+t2]){doneS["m"+t2]=1;add(i,2,"sell","A","60선 쌍봉(M) 형성","봉우리 "+X.bars[t1].t+" · "+X.bars[t2].t);}
         var Ls=confirmed(q2.lo,i,q2.w,null).filter(function(k){return k<t2;});
         if(Ls.length&&!doneS[t2]){var lv=A20[Ls[Ls.length-1]];
-          if(A20[i]<lv&&A20[i-1]>=lv){doneS[t2]=1;add(i,2,"sell","C","60선 쌍봉 완성","MA"+nm.a20+"이 전저점 "+fmt(lv)+" 이탈");}}}
+          if(A20[i]<lv&&crossed(A20,lv,i===t2+q6.w?t2:i-1,i,-1)){doneS[t2]=1;add(i,2,"sell","C","60선 쌍봉 완성","MA"+nm.a20+"이 전저점 "+fmt(lv)+" 이탈");}}}
     }})();
-  /* ④ 인서트/역인서트: 20·60 교차 순간 두 선 사이에 120 또는 240선 */
-  for(var i=lo0;i<hi0;i++){
-    var mids=[A120,A240].filter(function(a){return a&&a[i]!=null;});
-    if(gc(A20,A60,i)&&mids.some(function(a){return A60[i]<a[i]&&a[i]<A20[i];}))add(i,4,"buy","B","인서트 패턴","MA"+nm.a20+" 골든크로스 · 사이에 장기선");
-    if(dc(A20,A60,i)&&mids.some(function(a){return A20[i]<a[i]&&a[i]<A60[i];}))add(i,4,"sell","B","역인서트 패턴","MA"+nm.a20+" 데드크로스 · 사이에 장기선");
-  }
+  /* ④ 인서트/역인서트: 20·60 교차 뒤 두 선 사이에 120 또는 240선이 끼는 배열. 교차마다 한 번
+     (v1.3.0) 교차 봉에서는 두 선 간격이 거의 0이라 장기선이 끼어들 틈이 없다. 교차 뒤 60봉 안에 20선이 같은 방향으로 가면서 그 배열이 되는 첫 봉에서 잡는다 */
+  (function(){var done=S("ins");
+    for(var i=lo0;i<hi0;i++){if(!ok(A20,i)||!ok(A60,i))continue;
+      [1,-1].forEach(function(d){var g=lastCross(A20,A60,i,d,60);if(g<0||done[d+"|"+g]||!stays(A20,A60,g,i,d)||!(d>0?A20[i]>A20[i-1]:A20[i]<A20[i-1]))return;
+        var hit=[[A120,P[3]],[A240,nm.a240]].filter(function(z){var a=z[0];return a&&a[i]!=null&&(d>0?A60[i]<a[i]&&a[i]<A20[i]:A20[i]<a[i]&&a[i]<A60[i]);});if(!hit.length)return;
+        done[d+"|"+g]=1;add(i,4,d>0?"buy":"sell","B",d>0?"인서트 패턴":"역인서트 패턴","MA"+nm.a20+(d>0?" 골든크로스 ":" 데드크로스 ")+X.bars[g].t+" · 사이에 "+hit.map(function(z){return "MA"+z[1];}).join("·"));});}
+  })();
   /* ⑤ 5파동 (5선/20선/60선, 기준선 20/60/240): 기준선 위에서만 셈, 이탈 시 무효 */
   function wave(L,B,key,w,lab){var q=pv(L,key,w),seen=S('w'+key);
     for(var i=lo0;i<hi0;i++){if(!ok(L,i)||!ok(B,i))continue;
@@ -163,18 +168,21 @@ function k9core(X,lo0,hi0,ST){
         var x2=T.x2,lvl=T.lvl,key2=d+"|"+x2;
         if(i===x2&&!done[key2+"w"]){done[key2+"w"]=1;add(i,7,d>0?"buy":"sell","A",pre+(d>0?"롱텀 쌍바닥 · 재 골든크로스":"롱텀 쌍봉 · 재 데드크로스"),d>0?"전저점을 지키고 MA"+bn+" 재돌파":"전고점 돌파 실패 후 MA"+bn+" 재이탈");}
         if(!stays(L,B,x2,i,d>0?1:-1))return;
-        if(!done[key2+"c"]&&(d>0?(c[i]>lvl&&c[i-1]<=lvl):(c[i]<lvl&&c[i-1]>=lvl))){done[key2+"c"]=1;
+        /* (v1.3.0) 20선은 주가보다 늦다: 재교차 봉에서 이미 기준 가격을 넘었으면 그 봉이 완성 (전에는 놓쳤음) */
+        if(!done[key2+"c"]&&(d>0?c[i]>lvl:c[i]<lvl)){done[key2+"c"]=1;
           add(i,7,d>0?"buy":"sell","C",pre+(d>0?"롱텀 쌍바닥 완성":"롱텀 쌍봉 완성"),(d>0?"전고점 ":"전저점 ")+fmt(lvl)+(d>0?" 돌파 = 강력 상방":" 이탈 = 강력 하방"));}
       });}}
   longT(A20,A60,'lt','',nm.a60,200,60);longT(A60,A240,'lt60',nm.a60+"선 ",nm.a240,600,180);
   /* ⑧ 갈매기 [원문]: 쌍봉처럼 꺾이다 저점이 높아지며 재상승(기준선이 받침). 역갈매기는 거울쌍 */
+  /* (v1.3.0) 기준선이 「받쳐 준다」: 첫 봉우리부터 지금까지 기준선 쪽을 벗어나지 않아야 한다 (전에는 마지막 골 한 봉만 확인) */
+  function held(L,B,s,e,d){for(var j=s;j<=e;j++)if(B[j]==null||(d>0?L[j]<B[j]:L[j]>B[j]))return false;return true;}
   function gull(L,B,key,w,lab){var q=pv(L,key,w),done=S('g'+key);
     for(var i=lo0;i<hi0;i++){if(!ok(L,i)||!ok(B,i))continue;
       var H=confirmed(q.hi,i,q.w,200),Lo=confirmed(q.lo,i,q.w,200);
       if(H.length>=2&&Lo.length>=2){var l2=Lo[Lo.length-1],l1=Lo[Lo.length-2],h2=H[H.length-1],h1=H[H.length-2];
-        if(i===l2+q.w&&h1<l1&&l1<h2&&h2<l2&&L[l2]>L[l1]&&L[l2]>=B[l2]*0.99&&!done["b"+l2]){done["b"+l2]=1;add(i,8,"buy","A",lab+"선 갈매기","두 번 꺾였지만 저점이 높아짐 · MA"+(lab===String(nm.a20)?nm.a60:nm.a240)+" 받침");}}
+        if(i===l2+q.w&&h1<l1&&l1<h2&&h2<l2&&L[l2]>L[l1]&&held(L,B,h1,i,1)&&!done["b"+l2]){done["b"+l2]=1;add(i,8,"buy","A",lab+"선 갈매기","두 번 꺾였지만 저점이 높아짐 · MA"+(lab===String(nm.a20)?nm.a60:nm.a240)+" 받침");}}
       if(H.length>=2&&Lo.length>=2){var hh2=H[H.length-1],hh1=H[H.length-2],ll2=Lo[Lo.length-1],ll1=Lo[Lo.length-2];
-        if(i===hh2+q.w&&ll1<hh1&&hh1<ll2&&ll2<hh2&&L[hh2]<L[hh1]&&L[hh2]<=B[hh2]*1.01&&!done["s"+hh2]){done["s"+hh2]=1;add(i,8,"sell","A",lab+"선 역갈매기","반등했지만 고점이 낮아짐 · MA"+(lab===String(nm.a20)?nm.a60:nm.a240)+" 누름");}}
+        if(i===hh2+q.w&&ll1<hh1&&hh1<ll2&&ll2<hh2&&L[hh2]<L[hh1]&&held(L,B,ll1,i,-1)&&!done["s"+hh2]){done["s"+hh2]=1;add(i,8,"sell","A",lab+"선 역갈매기","반등했지만 고점이 낮아짐 · MA"+(lab===String(nm.a20)?nm.a60:nm.a240)+" 누름");}}
     }}
   gull(A20,A60,"20",5,String(nm.a20));gull(A60,A240,"60",8,String(nm.a60));
   /* 새끼 갈매기형(33혁명 26번): 5일선이 쌍봉처럼 꺾이다 재상승 — 보완 조건 「5상방 · 20선과 60선 위」 (하락은 거울쌍) */
@@ -275,7 +283,7 @@ function status(X,ev9){
     maxBoxPct: 30,       // 박스 폭(상단÷하단−1)이 이 % 초과 = 박스 폭 과대(예약 매수 보류)
     stageFilter: 'mark', // mark = 2단계 아닌 진입 신호를 회색으로 구분, only2 = 2단계에서만 진입(시뮬레이션 제외), off = 구분 안 함
     method: 'classic',   // 매매 방식: classic = Stage Box(박스 규칙만), nova = 천기누설(매뉴얼 5-1: EMA 3선 돌파마다 분할 매수·이탈마다 매도), fusion = 융합(박스 진입·손절 + 천기누설 관리)
-    fusionVar: '1',      // 융합 세부 방식 (v1.3.0): '1' = 천기누설 신호 그대로 · '2' = 박스 진입 + 천기누설 관리 · '3' = 천기누설 신호 + 박스 손절 · '4' = 늦춘 매도 + KJC 반반 (v1.6.0)
+    fusionVar: '1',      // 융합 세부 방식 (v1.3.0): '1' = 천기누설 신호 그대로 · '2' = 박스 진입 + 천기누설 관리 · '3' = 천기누설 신호 + 박스 손절 · '4' = KJC 우선 + 천기누설 보조 (v1.7.0)
     novaTrim: '3',       // 3선 꼬임(정배열 깨짐) 시 정리: '3' = 1/3, '2' = 1/2, '0' = 안 함(경고만) — 노바·융합 공통
     nEma1: 8, nEma2: 13, nEma3: 21, nEmaBase: 55,  // 노바 천기누설 지수이평(종가 기준): 3선 + 기준선
     gaugeBasis: 'ha',    // 천기누설 계산 기준: ha = 하이킨아시(HA 종가 ↔ HA 종가 EMA, HA 스토캐스틱 — 매뉴얼 봇), close = 실제 종가(이전 방식)
@@ -287,9 +295,9 @@ function status(X,ev9){
   var METHOD_DESC = { classic: '박스 돌파 매수 · 이탈 손절', nova: 'EMA 3선 돌파마다 분할 매수 · 이탈마다 매도', fusion: '천기누설 신호 기반 4종 (①·②·③·④)' };
   var METHOD_ORDER = ['nova', 'fusion', 'classic'];
   // 융합 3종 (v1.3.0) — 매수·매도 신호는 천기누설 기준
-  var FUSION_VARS = { '1': '융합① 천기누설 신호', '2': '융합② 박스 진입 + 천기누설 관리', '3': '융합③ 천기누설 신호 + 박스 손절', '4': '융합④ 늦춘 매도 + KJC 흐름' };
+  var FUSION_VARS = { '1': '융합① 천기누설 신호', '2': '융합② 박스 진입 + 천기누설 관리', '3': '융합③ 천기누설 신호 + 박스 손절', '4': '융합④ KJC 우선 + 천기누설 보조' };
   var FUSION_SHORT = { '1': '융합①', '2': '융합②', '3': '융합③', '4': '융합④' };
-  var FUSION_DESC = { '1': '천기누설 신호 그대로 (박스는 참고)', '2': '박스 돌파·저점으로 첫 매수 → 천기누설 532로 관리', '3': '천기누설 신호 + 박스 하단 이탈 시 전량 손절', '4': '절반은 천기누설(매도는 55일선까지 이탈할 때) · 절반은 KJC 9기법 비중' };
+  var FUSION_DESC = { '1': '천기누설 신호 그대로 (박스는 참고)', '2': '박스 돌파·저점으로 첫 매수 → 천기누설 532로 관리', '3': '천기누설 신호 + 박스 하단 이탈 시 전량 손절', '4': 'KJC 9기법 신호로 사고팔고, KJC 매수 흐름일 때 천기누설 비중까지 늘림' };
   // 1년 결과 비교표 행 순서
   var CMP_ORDER = ['nova', 'f1', 'f2', 'f3', 'f4', 'classic'];
   var CMP_NAMES = { nova: '천기누설', f1: '융합①', f2: '융합②', f3: '융합③', f4: '융합④', classic: 'Stage Box' };
@@ -591,7 +599,7 @@ function status(X,ev9){
     R.sims.f1 = { events: R.sims.nova.events, state: R.sims.nova.state };   // 융합①: 천기누설 신호 그대로
     R.sims.f2 = simChunVar(R, S, '2');
     R.sims.f3 = simChunVar(R, S, '3');
-    R.sims.f4 = simLateKjc(R, S);
+    R.sims.f4 = simKjcFirst(R, S);
     R.sims.fusion = R.sims['f' + S.fusionVar];
     R.nsum = novaSummary(R);
     R.csum = chunSummary(R, R.sims.nova);
@@ -746,27 +754,30 @@ function status(X,ev9){
     return { events: ev, state: { hold: pos > 1e-9, rem: pos, cnt: prev, brk: brk, lowStop: pos > 1e-9 ? lowStop : null } };
   }
 
-  // ---------------------------------------------------------------- 융합④ (v1.6.0): 자금의 절반은 천기누설(늦춘 매도), 절반은 KJC 9가지 핵심 기법(3:3:3)
-  // 천기누설 몫: 매수·박스 하단 손절은 융합③과 같음. 매도는 기준가가 3선 모두와 기준선(EMA55) 아래로 내려간 날 전량 (선 하나 이탈로는 팔지 않음)
-  // KJC 몫: 매수 신호마다 30→60→100%, 매도 신호마다 한 단계(완성형은 두 단계) 축소. 합계 비중 = (천기누설 몫 + KJC 몫) ÷ 2
+  // ---------------------------------------------------------------- 융합④ (v1.7.0): KJC(김종철 기법) 1순위, 천기누설 2순위
+  // 살지 팔지는 KJC 9가지 핵심 기법(3:3:3)이 정함. KJC 비중이 0이면 천기누설이 매수 신호여도 사지 않음
+  // KJC 를 보유 중이고 KJC 의 마지막 신호가 매수이면 천기누설 비중까지 늘림(둘 중 큰 쪽). KJC 매도 신호가 나오면 늘린 몫을 모두 줄여 KJC 비중으로 돌아감
+  // 천기누설 비중: 매수·박스 하단 손절은 융합③과 같음. 매도는 기준가가 3선 모두와 기준선(EMA55) 아래로 내려간 날 전량
+  // 시세 160거래일 미만(KJC 계산 불가)이면 천기누설 비중의 절반까지만
   function kjcInfo(R) {
-    var n = R.n, K = { ok: false, pct: 0, pos: new Array(n), trades: [], ev: [], X: null, top: -1 };
-    for (var i = 0; i < n; i++) K.pos[i] = 0;
-    if (n < 160) return K;   // 60일선 구조를 읽을 수 없는 짧은 시세는 KJC 몫을 비워 둠
+    var n = R.n, K = { ok: false, pct: 0, pos: new Array(n), dir: new Array(n), trades: [], ev: [], X: null, top: -1, last: -1 };
+    for (var i = 0; i < n; i++) { K.pos[i] = 0; K.dir[i] = 0; }
+    if (n < 160) return K;   // 60일선 구조를 읽을 수 없는 짧은 시세
     try {
-      var X = KJC9.build(R.bars), ev = KJC9.k9(X), r = KJC9.run333(X, ev), j = 0, p = 0;
-      for (i = 0; i < n; i++) { while (j < r.trades.length && r.trades[j].i === i) p = KJC9.PCT[r.trades[j++].to] / 100; K.pos[i] = p; }
-      ev.forEach(function (e) { if (e.name === '60선 쌍봉 완성') K.top = e.i; });
+      var X = KJC9.build(R.bars), ev = KJC9.k9(X), r = KJC9.run333(X, ev), j = 0, p = 0, d = 0, by = {};
+      ev.forEach(function (e) { by[e.i] = e.side === 'sell' || by[e.i] === -1 ? -1 : 1; if (e.name === '60선 쌍봉 완성') K.top = e.i; if (e.i > K.last) K.last = e.i; });
+      for (i = 0; i < n; i++) { while (j < r.trades.length && r.trades[j].i === i) p = KJC9.PCT[r.trades[j++].to] / 100; if (by[i]) d = by[i]; K.pos[i] = p; K.dir[i] = d; }
       K.ok = true; K.X = X; K.ev = ev; K.trades = r.trades; K.pct = p;
-    } catch (e) { K.err = String(e && e.message || e); K.ok = false; for (i = 0; i < n; i++) K.pos[i] = 0; }
+    } catch (e) { K.err = String(e && e.message || e); K.ok = false; for (i = 0; i < n; i++) { K.pos[i] = 0; K.dir[i] = 0; } }
     return K;
   }
-  function simLateKjc(R, S) {
-    var b = R.bars, n = R.n, P = R.novaPeriods, cum = chunCum(S), ev = [], a = 0, kp = 0, pos = 0, prev = null, intra = S.basis === 'intraday';
-    var boxes = R.boxes, boxAt = R.boxAt, K = R.kjc = kjcInfo(R), why = {};
-    K.trades.forEach(function (t) { why[t.i] = t; });
+  function kjcFirst(ok, a, k, dir) { return !ok ? a / 2 : k <= 1e-9 ? 0 : dir > 0 ? Math.max(k, a) : k; }
+  function simKjcFirst(R, S) {
+    var b = R.bars, n = R.n, P = R.novaPeriods, cum = chunCum(S), ev = [], a = 0, kp = 0, dir = 0, pos = 0, prev = null, intra = S.basis === 'intraday', aSince = -1;
+    var boxes = R.boxes, boxAt = R.boxAt, K = R.kjc = kjcInfo(R), evs = {};
+    K.ev.forEach(function (x) { (evs[x.i] = evs[x.i] || []).push(x); });
     for (var i = 0; i < n; i++) {
-      var c = b[i].c, g0 = R.gc[i], a0 = a, px = c, txt = [], stopLv = null, cnt = null, k;
+      var c = b[i].c, g0 = R.gc[i], a0 = a, k0 = kp, d0 = dir, px = c, ct = '', kt = '', stopLv = null, cnt = null, k;
       var e = [R.nema[0][i], R.nema[1][i], R.nema[2][i]], base = R.nema[3][i];
       if (e[0] != null && e[1] != null && e[2] != null) {
         cnt = 0; for (k = 0; k < 3; k++) if (g0 > e[k]) cnt++;
@@ -775,72 +786,80 @@ function status(X,ev9){
           if (a > 1e-9 && bx) {
             var loP = intra ? b[i].l : c, bot = bx.bottom, obd = prevBox(boxes, boxAt, i);
             if (obd && pc >= obd.bottom && loP < obd.bottom) bot = obd.bottom;
-            if (pc >= bot && loP < bot) { stopLv = bot; px = intra ? Math.min(bot, b[i].o) : c; a = 0; txt.push('박스 하단 ' + fmt(bot) + ' 이탈 — 천기누설 몫 손절'); }
+            if (pc >= bot && loP < bot) { stopLv = bot; a = 0; ct = '박스 하단 ' + fmt(bot) + ' 이탈 — 천기누설 손절'; }
           }
           if (stopLv == null) {
-            if (a > 1e-9 && cnt === 0 && base != null && g0 < base) { a = 0; txt.push(R.gName + '가 3선과 EMA' + P[3] + ' 모두 아래로 — 천기누설 몫 매도'); }
+            if (a > 1e-9 && cnt === 0 && base != null && g0 < base) { a = 0; ct = R.gName + '가 3선과 EMA' + P[3] + ' 모두 아래로 — 천기누설 매도'; }
             else if (cnt > prev && cum[cnt] > a + 1e-9) {
               var up = []; for (k = 0; k < 3; k++) if (R.nema[k][i - 1] != null && R.gc[i - 1] <= R.nema[k][i - 1] && g0 > e[k]) up.push('EMA' + P[k]);
-              a = cum[cnt]; txt.push(R.gName + '가 ' + (up.length ? up.join('·') : '선') + ' 위로 — 천기누설 몫 ' + pctTxt(a0) + ' → ' + pctTxt(a));
+              a = cum[cnt]; if (a0 <= 1e-9) aSince = i; ct = R.gName + '가 ' + (up.length ? up.join('·') : '선') + ' 위로 — 천기누설 ' + pctTxt(a0) + ' → ' + pctTxt(a);
             }
           }
         }
         prev = cnt;
       }
-      var k0 = kp; kp = K.pos[i];
-      if (Math.abs(kp - k0) > 1e-9) {
-        var nm = []; ((why[i] && why[i].why) || []).forEach(function (x) { if (nm.indexOf(x.name) < 0) nm.push(x.name); });
-        txt.push('KJC ' + (nm.join('·') || '신호') + ' — KJC 몫 ' + pctTxt(k0) + ' → ' + pctTxt(kp));
+      kp = K.pos[i]; dir = K.dir[i];
+      if (evs[i] && (Math.abs(kp - k0) > 1e-9 || dir !== d0)) {
+        var nm = []; evs[i].forEach(function (x) { if ((x.side === 'buy' ? 1 : -1) === dir && nm.indexOf(x.name) < 0) nm.push(x.name); });
+        kt = 'KJC ' + nm.join('·') + ' — KJC ' + (Math.abs(kp - k0) > 1e-9 ? pctTxt(k0) + ' → ' + pctTxt(kp) : (dir > 0 ? '매수 흐름' : '매도 신호'));
       }
-      var tg = (a + kp) / 2, d = tg - pos;
+      var tg = kjcFirst(K.ok, a, kp, dir), d = tg - pos;
       if (Math.abs(d) < 1e-9) continue;
-      var o = { i: i, price: px, cnt: cnt, unit: Math.abs(d), text: txt.join(' · ') + ' · 합계 비중 ' + pctTxt(pos) + ' → ' + pctTxt(tg) };
-      if (d > 0) { o.type = a > a0 ? 'CB' : 'KB'; o.act = pos > 1e-9 ? 'add' : 'buy'; }
-      else if (tg <= 1e-9) { o.type = stopLv != null ? 'BD' : 'KX'; o.act = 'exit'; if (stopLv != null) o.level = stopLv; }
-      else { o.type = a < a0 ? 'CS' : 'KS'; o.act = 'sell'; o.frac = -d / pos; o.fracCur = true; if (stopLv != null) o.level = stopLv; }
+      // KJC 상태가 그대로였으면 천기누설이 만든 변화, 아니면 KJC 가 만든 변화
+      var byC = Math.abs(kjcFirst(K.ok, a0, kp, dir) - pos) < 1e-9, tx = byC ? ct : kt;
+      if (byC && stopLv != null && intra) px = Math.min(stopLv, b[i].o);
+      if (!byC && d > 0 && a > kp + 1e-9) tx += ' (천기누설 비중 ' + pctTxt(a) + '까지 늘림)';
+      var o = { i: i, price: px, cnt: cnt, unit: Math.abs(d), text: tx + ' · 비중 ' + pctTxt(pos) + ' → ' + pctTxt(tg) };
+      if (d > 0) { o.type = byC ? 'CB' : 'KB'; o.act = pos > 1e-9 ? 'add' : 'buy'; }
+      else if (tg <= 1e-9) { o.type = byC && stopLv != null ? 'BD' : 'KX'; o.act = 'exit'; if (byC && stopLv != null) o.level = stopLv; }
+      else { o.type = byC ? 'CS' : 'KS'; o.act = 'sell'; o.frac = -d / pos; o.fracCur = true; if (byC && stopLv != null) o.level = stopLv; }
       ev.push(o); pos = tg <= 1e-9 ? 0 : tg;
     }
-    return { events: ev, state: { hold: pos > 1e-9, rem: pos, cnt: prev, brk: 0, a: a, k: kp } };
+    return { events: ev, state: { hold: pos > 1e-9, rem: pos, cnt: prev, brk: 0, a: a, k: kp, dir: dir, aSince: a > 1e-9 ? aSince : -1 } };
   }
-  // 융합④ ③·④ 카드 문구와 내일 기준 가격
-  function lateKjcInfo(R, out, bx) {
+  // 융합④ ③·④ 카드 문구와 다음 기준 가격
+  function kjcFirstInfo(R, out, bx) {
     var S = R.S, P = R.novaPeriods, st = R.sims.f4.state, K = R.kjc, cum = out.cum, e = out.e, c = out.price, gn = out.gName, i = R.n - 1, b = R.bars;
     function px(v) { return fmt(v) + ' (' + sgn(pct(v, c)) + ')'; }
-    var td = out.today[out.today.length - 1], split = '천기누설 몫 ' + pctTxt(st.a) + ' · KJC 몫 ' + (K.ok ? pctTxt(st.k) : '없음') + ' (각각 자금의 절반)';
+    function tgt(a) { return kjcFirst(K.ok, a, st.k, st.dir); }
+    var td = out.today[out.today.length - 1], split = 'KJC ' + (K.ok ? pctTxt(st.k) : '계산 안 됨') + ' · 천기누설 ' + pctTxt(st.a);
     if (td) {
       out.code = td.act === 'exit' ? 'cexit' : td.act === 'sell' ? 'csell' : 'cbuy';
       out.text = (td.act === 'exit' ? (td.type === 'BD' ? '전량 손절' : '전량 매도') : td.act === 'sell' ? '일부 매도' : '매수') + ' — 오늘 ' + td.text;
     } else if (st.rem >= 1 - 1e-9) { out.code = 'cfull'; out.text = '100% 보유 — ' + split; }
     else if (st.hold) { out.code = 'cpart'; out.text = '부분 보유 — 비중 ' + pctTxt(st.rem) + ' · ' + split; }
-    else { out.code = 'cout'; out.text = '관망 — 천기누설과 KJC 모두 매수 신호 대기'; }
+    else { out.code = 'cout'; out.text = K.ok ? 'KJC 매수 신호 대기' + (st.a > 1e-9 ? ' — 천기누설은 매수 상태지만 KJC가 1순위라 아직 사지 않음' : '') : '관망 — 천기누설 매수 신호 대기'; }
     out.label = CHUN_STATUS[out.code] + (out.code === 'cpart' ? ' ' + pctTxt(st.rem) : '');
-    out.part = { a: st.a, k: st.k, ok: K.ok };
+    out.part = { a: st.a, k: st.k, ok: K.ok, dir: st.dir, aSince: st.aSince >= 0 ? b[st.aSince].t : '' };
     out.levels = []; out.action = [];
     var A = out.action;
+    // KJC 기준 가격이 먼저
+    if (K.ok) KJC9.status(K.X, K.ev).filter(function (x) { return x.state === 'wait' && x.need != null && x.by === '종가' && Math.abs(x.gap) <= 15 && (x.side === 'buy' || st.hold); }).slice(0, 3).forEach(function (x) {
+      var buy = x.side === 'buy';
+      out.orders.push({ k: 'KJC ' + x.name + ' (종가 ' + (buy ? '돌파 → 매수' : '이탈 → 매도') + ')', v: x.need });
+      A.push('KJC ' + x.name + ': 종가 ' + fmt(x.need) + ' (' + sgn(x.gap) + ') ' + (buy ? '돌파 시 매수 신호' : '이탈 시 매도 신호'));
+    });
     [0, 1, 2].sort(function (x, y) { return e[y] - e[x]; }).forEach(function (k) {
       if (out.above[k]) return;
-      var na = cum[e.filter(function (w, j) { return j === k || w < e[k]; }).length];
-      if (na <= st.a + 1e-9) return;
-      var w = (na + st.k) / 2;
+      var na = cum[e.filter(function (w, j) { return j === k || w < e[k]; }).length], w = tgt(na);
+      if (na <= st.a + 1e-9 || w <= st.rem + 1e-9) return;
       out.levels.push({ k: k, p: P[k], v: e[k], above: false, weight: w });
-      A.push('내일 ' + gn + ' ' + px(e[k]) + ' 초과 → EMA' + P[k] + ' 돌파, 합계 비중 ' + pctTxt(w) + ' (' + pctTxt(w - st.rem) + ' 매수)');
+      A.push('내일 ' + gn + ' ' + px(e[k]) + ' 초과 → EMA' + P[k] + ' 돌파, 비중 ' + pctTxt(w) + ' (' + pctTxt(w - st.rem) + ' 매수)');
     });
-    if (st.a > 1e-9 && out.base != null) {
-      var all = e.concat([out.base]), m = 0; all.forEach(function (v, j) { if (v < all[m]) m = j; });
-      out.levels.push({ k: m, p: P[m], v: all[m], above: true, weight: st.k / 2 });
-      A.push('내일 ' + gn + ' ' + px(all[m]) + ' 아래 → 3선과 EMA' + P[3] + ' 모두 이탈, 천기누설 몫 매도 (합계 ' + pctTxt(st.k / 2) + '). 선 하나만 깨지면 팔지 않음');
+    if (st.a > 1e-9 && out.base != null && tgt(0) < st.rem - 1e-9) {
+      var all = e.concat([out.base]), m = 0, w0 = tgt(0); all.forEach(function (v, j) { if (v < all[m]) m = j; });
+      out.levels.push({ k: m, p: P[m], v: all[m], above: true, weight: w0 });
+      A.push('내일 ' + gn + ' ' + px(all[m]) + ' 아래 → 3선과 EMA' + P[3] + ' 모두 이탈, 비중 ' + pctTxt(w0) + '로 축소. 선 하나만 깨지면 팔지 않음');
       if (bx && R.summary.price >= bx.bottom) {
-        out.orders.push({ k: '박스 하단 손절 (' + (S.basis === 'intraday' ? '장중' : '종가') + ' 이 아래 → 천기누설 몫)', v: bx.bottom });
-        A.push('박스 하단 ' + fmt(bx.bottom) + ' 아래로 내려가면 천기누설 몫 손절');
+        out.orders.push({ k: '박스 하단 손절 (' + (S.basis === 'intraday' ? '장중' : '종가') + ' 이 아래 → 비중 ' + pctTxt(w0) + ')', v: bx.bottom });
+        A.push('박스 하단 ' + fmt(bx.bottom) + ' 아래로 내려가면 비중 ' + pctTxt(w0) + '로 축소');
       }
     }
-    if (!K.ok) { out.extra.push('KJC 몫 — 시세가 짧아(160거래일 미만) 계산하지 않음, 천기누설 몫만 사용'); return out; }
-    var lt = K.trades[K.trades.length - 1];
-    out.kjcLast = lt ? { t: b[lt.i].t, side: lt.side, name: lt.why.map(function (x) { return x.name; }).filter(function (x, j, q) { return q.indexOf(x) === j; }).join('·') } : null;
-    if (K.top >= 0 && i - K.top <= 20) { out.warn = '⚠ KJC 60선 쌍봉 완성 (' + b[K.top].t + ') — 과거 시험에서 뒤 수익이 평소보다 낮았던 신호, 신규 매수는 신중히 (비중 계산에는 KJC 몫만 반영)'; A.unshift(out.warn); }
-    KJC9.status(K.X, K.ev).filter(function (x) { return x.state === 'wait' && x.need != null && x.by === '종가' && Math.abs(x.gap) <= 15; }).slice(0, 2).forEach(function (x) {
-      out.extra.push('KJC 다음 확인 — ' + x.name + ': 종가 ' + fmt(x.need) + ' (' + sgn(x.gap) + ') ' + (x.side === 'buy' ? '돌파 시 매수 신호' : '이탈 시 매도 신호'));
-    });
+    if (!K.ok) { out.extra.push('시세가 짧아(160거래일 미만) KJC를 계산할 수 없음 — 천기누설 비중의 절반까지만 사용'); return out; }
+    if (st.hold) A.push(st.dir > 0 ? 'KJC 매도 신호가 나오면 KJC 비중으로 바로 줄임 (KJC가 1순위)' : 'KJC 마지막 신호가 매도 — 천기누설이 매수여도 늘리지 않음 (KJC 매수 신호 대기)');
+    var lt = null; K.ev.forEach(function (x) { if (x.i === K.last && (x.side === 'buy' ? 1 : -1) === st.dir) lt = lt ? { i: x.i, side: x.side, name: lt.name.indexOf(x.name) < 0 ? lt.name + '·' + x.name : lt.name } : { i: x.i, side: x.side, name: x.name }; });
+    out.kjcLast = lt ? { t: b[lt.i].t, side: lt.side, name: lt.name } : null;
+    if (K.top >= 0 && i - K.top <= 20) { out.warn = '⚠ KJC 60선 쌍봉 완성 (' + b[K.top].t + ') — 과거 시험에서 뒤 수익이 평소보다 낮았던 신호, 신규 매수는 신중히'; A.unshift(out.warn); }
     return out;
   }
 
@@ -849,7 +868,7 @@ function status(X,ev9){
     var S = R.S, v = S.fusionVar, sim = R.sims.fusion, out = chunSummary(R, sim), s = R.summary, bx = s.box, i = R.n - 1;
     out.extra = []; out.orders = [];
     if (out.code === 'na') return out;
-    if (v === '4') return lateKjcInfo(R, out, bx);
+    if (v === '4') return kjcFirstInfo(R, out, bx);
     var todayBuy = out.today.filter(function (x) { return x.type === 'BO' || x.type === 'LOW'; })[0];
     var todayBD = out.today.filter(function (x) { return x.type === 'BD'; })[0];
     if (todayBuy) { out.code = 'cbuy'; out.text = '매수 — ' + todayBuy.text; out.label = CHUN_STATUS.cbuy; }
@@ -898,7 +917,7 @@ function status(X,ev9){
     var S = R.S, v = S.fusionVar, st = R.sims.fusion.state, bx = R.summary.box, act = [];
     if (v === '1') act.push('융합①은 박스를 참고로만 봅니다 — 매매는 천기누설 신호 (③ · ④)');
     else if (v === '2') act.push(st.hold ? '박스 신호로 진입 완료 — 이후 매매는 천기누설 532 (③ · ④)' + (st.lowStop != null ? ' · 저점 진입 손절 ' + fmt(st.lowStop) : '') : '첫 매수는 박스 신호로 — 상단 돌파 또는 하단 근접 + 스토캐스틱 ' + S.stochLow + ' 이하 (저점 진입은 하단 −' + S.lowStopPct + '% 손절) (③ · ④)');
-    else if (v === '4') act.push(st.a > 1e-9 && bx && R.summary.price >= bx.bottom ? '손절선 = 박스 하단 ' + fmt(bx.bottom) + ' (이탈 시 천기누설 몫) — KJC 몫은 KJC 신호로만 (③ · ④)' : '매수는 천기누설 신호와 KJC 신호 (③ · ④) — 박스 하단 이탈 시 천기누설 몫 손절');
+    else if (v === '4') act.push('매수·매도는 KJC 신호가 먼저 (③ · ④)' + (st.hold && bx && R.summary.price >= bx.bottom && R.fcsum.orders.some(function (o) { return o.k.indexOf('박스 하단 손절') === 0; }) ? ' — 박스 하단 ' + fmt(bx.bottom) + ' 이탈 시 천기누설로 늘린 몫 손절' : ' — 박스는 천기누설로 늘린 몫의 손절선으로만 사용'));
     else act.push(st.hold && bx && R.summary.price < bx.bottom ? '현재가가 이미 박스 하단 ' + fmt(bx.bottom) + ' 아래 — 박스 손절은 하단 위로 올라선 뒤부터 적용 (③ · ④)' : st.hold && bx ? '손절선 = 박스 하단 ' + fmt(bx.bottom) + ' (이탈 시 전량) — 매수·분할 매도는 천기누설 신호 (③ · ④)' : '매수는 천기누설 신호 (③ · ④) — 보유 중 박스 하단 이탈 시 전량 손절');
     return { actions: act, orders: R.fcsum.orders };
   }
