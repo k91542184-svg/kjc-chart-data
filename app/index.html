@@ -453,6 +453,14 @@ table.sig,table.cmp{font-size:11.5px}
   // 오늘 새 박스가 확정돼 기준 박스가 바뀌었으면 전날까지의 박스를 돌려줌 (안 바뀌었으면 null)
   function prevBox(boxes, boxAt, i) { var a = i > 0 ? boxAt[i - 1] : -1; return a >= 0 && a !== boxAt[i] ? boxes[a] : null; }
 
+  // 장중(예약 주문) 판정: 오늘 장 마감 뒤에야 확정된 박스에는 오늘 장중에 주문을 걸 수 없으므로 전날까지 확정된 박스만 인정 (v1.5.1)
+  function boxKnown(R, S, i, used, old) { return S.basis !== 'intraday' || used === old || R.boxAt[i] === R.boxAt[i - 1]; }
+  // 돌파 체결가가 상단보다 chasePct 넘게 위면 '추격 구간' — ② 카드의 「추격 매수 금지」와 신호 문구를 맞춤 (v1.5.1)
+  function isLate(p, top, S) { return (p / top - 1) * 100 > S.chasePct; }
+  function cautionTxt(p, top, bx, S) {
+    return (isLate(p, top, S) ? ' · ⚠ 상단보다 ' + sgn(pct(p, top)) + ' 위 — 추격 구간, 신규 매수 보류' : '') + (bx.wide ? ' · ⚠ 박스 폭 ' + bx.width.toFixed(0) + '% 과대 — 예약 매수 보류 대상' : '');
+  }
+
   function volGrade(r, S) {
     if (r == null) return { code: 'na', text: '거래량 정보 없음' };
     if (r >= S.volStrong) return { code: 'strong', text: '기준(' + S.volStrong + '배) 충족' };
@@ -577,10 +585,10 @@ table.sig,table.cmp{font-size:11.5px}
           hold = false; exited = true;
         }
       }
-      if (!exited && hiP > top && pc <= top && (hold || okStage)) {
-        var g = volGrade(vr, S);
-        ev.push({ i: i, type: 'BO', act: hold ? 'add' : 'buy', price: intra ? Math.max(top, op) : c, level: top, vol: vr, grade: g.code, stage: stage[i], wide: bx.wide, half: R.half[i],
-          text: (hold ? '박스 상단 ' + fmt(top) + ' 돌파 — 추가 매수 +30%' : '박스 상단 ' + fmt(top) + ' 돌파 — 매수') + ' · 거래량 ' + fmtR(vr) + ' ' + g.text + (R.half[i] ? ' (단축장 — 거래량 배수 왜곡)' : '') + (bx.wide ? ' · 박스 폭 ' + bx.width.toFixed(0) + '% 과대' : '') + ' · 스탑 ' + fmt(top) });
+      if (!exited && hiP > top && pc <= top && (hold || okStage) && boxKnown(R, S, i, bx, obx)) {
+        var g = volGrade(vr, S), bp = intra ? Math.max(top, op) : c;
+        ev.push({ i: i, type: 'BO', act: hold ? 'add' : 'buy', price: bp, level: top, vol: vr, grade: g.code, stage: stage[i], wide: bx.wide, late: isLate(bp, top, S), half: R.half[i],
+          text: (hold ? '박스 상단 ' + fmt(top) + ' 돌파 — 추가 매수 +30%' : '박스 상단 ' + fmt(top) + ' 돌파 — 매수') + ' · 거래량 ' + fmtR(vr) + ' ' + g.text + (R.half[i] ? ' (단축장 — 거래량 배수 왜곡)' : '') + cautionTxt(bp, top, bx, S) + ' · 스탑 ' + fmt(top) });
         hold = true; stop = top; rem = 1; sold = 0; entry = 'bo'; lowStop = null;
       }
       // 하단 근접 + 스토캐스틱 저점 매수(기법 ④)는 천기누설 스토캐스틱을 쓰므로 Stage Box 방식에서는 제외 — 융합 방식에서 사용
@@ -702,10 +710,10 @@ table.sig,table.cmp{font-size:11.5px}
         if (bx) {
           var top = bx.top, hiP = intra ? b[i].h : c, okStage = S.stageFilter !== 'only2' || stage[i] === 2, vr = R.volRatio[i], obu = prevBox(boxes, boxAt, i);
           var bt = obu && hiP > obu.top && pc <= obu.top ? obu : bx, btop = bt.top;   // 전날 박스 상단 돌파 포함
-          if (hiP > btop && pc <= btop && okStage) {
-            var g = volGrade(vr, S);
-            ev.push({ i: i, type: 'BO', act: 'buy', unit: 1, price: intra ? Math.max(btop, op) : c, level: btop, vol: vr, grade: g.code, stage: stage[i], wide: bt.wide, half: R.half[i],
-              text: '박스 상단 ' + fmt(btop) + ' 돌파 — 100% 매수 (이후 천기누설 532 관리) · 3선 중 ' + cnt + '개 위 · 거래량 ' + fmtR(vr) + ' ' + g.text });
+          if (hiP > btop && pc <= btop && okStage && boxKnown(R, S, i, bt, obu)) {
+            var g = volGrade(vr, S), bp = intra ? Math.max(btop, op) : c;
+            ev.push({ i: i, type: 'BO', act: 'buy', unit: 1, price: bp, level: btop, vol: vr, grade: g.code, stage: stage[i], wide: bt.wide, late: isLate(bp, btop, S), half: R.half[i],
+              text: '박스 상단 ' + fmt(btop) + ' 돌파 — 100% 매수 (이후 천기누설 532 관리) · 3선 중 ' + cnt + '개 위 · 거래량 ' + fmtR(vr) + ' ' + g.text + cautionTxt(bp, btop, bt, S) });
             pos = 1; brk = 0; done = true; lowStop = null;
           } else if (okStage) {
             var pb = R.pend[i], lbot, ltop, lpend;
@@ -2029,7 +2037,7 @@ table.sig,table.cmp{font-size:11.5px}
     if (!evs.length) h += '<tr><td colspan="5" style="color:#6b7280">신호 없음</td></tr>';
     evs.forEach(function (e) {
       var stg = R.stage[e.i], skip = e.type === 'SKIP';
-      h += '<tr' + (e.offStage ? ' class="off" title="2단계가 아닐 때 나온 매수 신호 — 기법상 신뢰도 낮음"' : skip ? ' class="off" title="3선이 모두 ' + R.novaPeriods[3] + '선 위가 아니어서 융합 방식은 진입하지 않은 박스 신호"' : '') + '><td class="n" style="text-align:left">' + esc(b[e.i].t) + (R.half && R.half[e.i] ? ' <span class="half">단축장</span>' : '') + '</td><td class="ty ty-' + e.type + '">' + TYPE_NAME[e.type] + (e.offStage ? '<span class="offtag">2단계 아님</span>' : '') + '</td><td>' + (stg ? stg + '단계' : '-') + '</td><td class="n">' + fmt(e.price) + '</td><td>' + esc(e.text) + '</td></tr>';
+      h += '<tr' + (e.offStage ? ' class="off" title="2단계가 아닐 때 나온 매수 신호 — 기법상 신뢰도 낮음"' : e.late || e.wide ? ' class="off" title="추격 구간이거나 박스 폭이 과대 — ② 카드 기준으로는 신규 매수 보류"' : skip ? ' class="off" title="3선이 모두 ' + R.novaPeriods[3] + '선 위가 아니어서 융합 방식은 진입하지 않은 박스 신호"' : '') + '><td class="n" style="text-align:left">' + esc(b[e.i].t) + (R.half && R.half[e.i] ? ' <span class="half">단축장</span>' : '') + '</td><td class="ty ty-' + e.type + '">' + TYPE_NAME[e.type] + (e.offStage ? '<span class="offtag">2단계 아님</span>' : '') + (e.late ? '<span class="offtag">추격 구간</span>' : '') + (e.wide ? '<span class="offtag">폭 과대</span>' : '') + '</td><td>' + (stg ? stg + '단계' : '-') + '</td><td class="n">' + fmt(e.price) + '</td><td>' + esc(e.text) + '</td></tr>';
     });
     h += '</tbody></table></div>';
     h += '<div id="disc">차트 표시: <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts™ (Apache-2.0)<br>※ 박스는 Darvas 방식(고점 뒤 ' + S.darvasK + '일 미돌파 → 상단, 그 뒤 저점 ' + S.darvasK + '일 미이탈 → 하단 확정)으로 계산합니다(하단은 상단이 확정된 날부터 찾음). Stage Box 봇 화면 7장(BE 2·SNDK·MU·NVDA·LLY·META)의 박스 값·확정일과 일치하지만, 시세 제공처나 배당 조정 차이로 값이 조금 다른 종목이 있을 수 있습니다. 스토캐스틱·하단 근접 기준은 공개 자료가 없어 기본값이며 ⚙ 설정에서 바꿀 수 있습니다.<br>※ 천기누설 방식은 매매 매뉴얼 5-1(선 하나를 뚫을 때마다 분할 비율만큼 매수, 깨질 때마다 같은 비율 매도)을 EMA ' + R.novaPeriods.slice(0, 3).join('·') + '(일봉, ' + (R.gHa ? '하이킨아시 종가' : '실제 종가') + ' 기준)에 적용했고, ' + R.novaPeriods[3] + '선은 기준선 표시입니다. 융합 방식은 천기누설 신호를 기준으로 ① 그대로 · ② 박스 신호로 첫 매수(저점 진입은 하단 −' + S.lowStopPct + '% 손절) · ③ 박스 하단 이탈 손절을 더한 3가지입니다. ' + (R.gHa ? '선 돌파·이탈은 하이킨아시(HA) 종가로 판정하고, 매수·매도 체결가와 손익·박스 판정은 실제 종가를 씁니다(매뉴얼 봇과 같은 기준, ⚙ 설정 → 천기누설 계산 기준).' : '하이킨아시 캔들은 화면 표시용이며 신호는 실제 종가로 판정합니다.') + ' 1년 결과 비교는 과거 시세에 규칙을 기계적으로 적용한 시뮬레이션이며 수수료·세금·체결 차이는 반영하지 않습니다.<br>※ 교육·연구용 도구입니다. 모든 매매 판단과 결과의 책임은 본인에게 있습니다. 시세: Yahoo Finance(일봉, 분할 반영·배당 미반영).</div>';
@@ -2381,7 +2389,7 @@ table.sig,table.cmp{font-size:11.5px}
   }
   function markerFor(e, t, S) {
     switch (e.type) {
-      case 'BO': return { time: t, position: 'belowBar', shape: 'arrowUp', color: e.offStage ? '#cbd5e1' : e.grade === 'strong' ? '#15803d' : e.grade === 'weak' ? '#65a30d' : '#9ca3af', text: (e.vol == null ? '돌파' : e.vol.toFixed(1) + 'x') + (e.half ? '·단축' : '') + (e.offStage ? '·비2' : '') };
+      case 'BO': return { time: t, position: 'belowBar', shape: 'arrowUp', color: e.offStage || e.late || e.wide ? '#cbd5e1' : e.grade === 'strong' ? '#15803d' : e.grade === 'weak' ? '#65a30d' : '#9ca3af', text: (e.vol == null ? '돌파' : e.vol.toFixed(1) + 'x') + (e.half ? '·단축' : '') + (e.offStage ? '·비2' : '') + (e.late ? '·추격' : '') + (e.wide ? '·과대' : '') };
       case 'LOW': return { time: t, position: 'belowBar', shape: 'arrowUp', color: e.offStage ? '#cbd5e1' : '#2563eb', text: e.offStage ? '저점·비2' : '저점' };
       case 'BD': return { time: t, position: 'aboveBar', shape: 'arrowDown', color: '#dc2626', text: '이탈' };
       case 'STOP': return { time: t, position: 'aboveBar', shape: 'arrowDown', color: '#b91c1c', text: '재이탈' };

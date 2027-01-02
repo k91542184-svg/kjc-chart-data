@@ -196,6 +196,14 @@
   // 오늘 새 박스가 확정돼 기준 박스가 바뀌었으면 전날까지의 박스를 돌려줌 (안 바뀌었으면 null)
   function prevBox(boxes, boxAt, i) { var a = i > 0 ? boxAt[i - 1] : -1; return a >= 0 && a !== boxAt[i] ? boxes[a] : null; }
 
+  // 장중(예약 주문) 판정: 오늘 장 마감 뒤에야 확정된 박스에는 오늘 장중에 주문을 걸 수 없으므로 전날까지 확정된 박스만 인정 (v1.5.1)
+  function boxKnown(R, S, i, used, old) { return S.basis !== 'intraday' || used === old || R.boxAt[i] === R.boxAt[i - 1]; }
+  // 돌파 체결가가 상단보다 chasePct 넘게 위면 '추격 구간' — ② 카드의 「추격 매수 금지」와 신호 문구를 맞춤 (v1.5.1)
+  function isLate(p, top, S) { return (p / top - 1) * 100 > S.chasePct; }
+  function cautionTxt(p, top, bx, S) {
+    return (isLate(p, top, S) ? ' · ⚠ 상단보다 ' + sgn(pct(p, top)) + ' 위 — 추격 구간, 신규 매수 보류' : '') + (bx.wide ? ' · ⚠ 박스 폭 ' + bx.width.toFixed(0) + '% 과대 — 예약 매수 보류 대상' : '');
+  }
+
   function volGrade(r, S) {
     if (r == null) return { code: 'na', text: '거래량 정보 없음' };
     if (r >= S.volStrong) return { code: 'strong', text: '기준(' + S.volStrong + '배) 충족' };
@@ -320,10 +328,10 @@
           hold = false; exited = true;
         }
       }
-      if (!exited && hiP > top && pc <= top && (hold || okStage)) {
-        var g = volGrade(vr, S);
-        ev.push({ i: i, type: 'BO', act: hold ? 'add' : 'buy', price: intra ? Math.max(top, op) : c, level: top, vol: vr, grade: g.code, stage: stage[i], wide: bx.wide, half: R.half[i],
-          text: (hold ? '박스 상단 ' + fmt(top) + ' 돌파 — 추가 매수 +30%' : '박스 상단 ' + fmt(top) + ' 돌파 — 매수') + ' · 거래량 ' + fmtR(vr) + ' ' + g.text + (R.half[i] ? ' (단축장 — 거래량 배수 왜곡)' : '') + (bx.wide ? ' · 박스 폭 ' + bx.width.toFixed(0) + '% 과대' : '') + ' · 스탑 ' + fmt(top) });
+      if (!exited && hiP > top && pc <= top && (hold || okStage) && boxKnown(R, S, i, bx, obx)) {
+        var g = volGrade(vr, S), bp = intra ? Math.max(top, op) : c;
+        ev.push({ i: i, type: 'BO', act: hold ? 'add' : 'buy', price: bp, level: top, vol: vr, grade: g.code, stage: stage[i], wide: bx.wide, late: isLate(bp, top, S), half: R.half[i],
+          text: (hold ? '박스 상단 ' + fmt(top) + ' 돌파 — 추가 매수 +30%' : '박스 상단 ' + fmt(top) + ' 돌파 — 매수') + ' · 거래량 ' + fmtR(vr) + ' ' + g.text + (R.half[i] ? ' (단축장 — 거래량 배수 왜곡)' : '') + cautionTxt(bp, top, bx, S) + ' · 스탑 ' + fmt(top) });
         hold = true; stop = top; rem = 1; sold = 0; entry = 'bo'; lowStop = null;
       }
       // 하단 근접 + 스토캐스틱 저점 매수(기법 ④)는 천기누설 스토캐스틱을 쓰므로 Stage Box 방식에서는 제외 — 융합 방식에서 사용
@@ -445,10 +453,10 @@
         if (bx) {
           var top = bx.top, hiP = intra ? b[i].h : c, okStage = S.stageFilter !== 'only2' || stage[i] === 2, vr = R.volRatio[i], obu = prevBox(boxes, boxAt, i);
           var bt = obu && hiP > obu.top && pc <= obu.top ? obu : bx, btop = bt.top;   // 전날 박스 상단 돌파 포함
-          if (hiP > btop && pc <= btop && okStage) {
-            var g = volGrade(vr, S);
-            ev.push({ i: i, type: 'BO', act: 'buy', unit: 1, price: intra ? Math.max(btop, op) : c, level: btop, vol: vr, grade: g.code, stage: stage[i], wide: bt.wide, half: R.half[i],
-              text: '박스 상단 ' + fmt(btop) + ' 돌파 — 100% 매수 (이후 천기누설 532 관리) · 3선 중 ' + cnt + '개 위 · 거래량 ' + fmtR(vr) + ' ' + g.text });
+          if (hiP > btop && pc <= btop && okStage && boxKnown(R, S, i, bt, obu)) {
+            var g = volGrade(vr, S), bp = intra ? Math.max(btop, op) : c;
+            ev.push({ i: i, type: 'BO', act: 'buy', unit: 1, price: bp, level: btop, vol: vr, grade: g.code, stage: stage[i], wide: bt.wide, late: isLate(bp, btop, S), half: R.half[i],
+              text: '박스 상단 ' + fmt(btop) + ' 돌파 — 100% 매수 (이후 천기누설 532 관리) · 3선 중 ' + cnt + '개 위 · 거래량 ' + fmtR(vr) + ' ' + g.text + cautionTxt(bp, btop, bt, S) });
             pos = 1; brk = 0; done = true; lowStop = null;
           } else if (okStage) {
             var pb = R.pend[i], lbot, ltop, lpend;
